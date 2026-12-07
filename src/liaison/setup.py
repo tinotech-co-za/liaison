@@ -1,0 +1,548 @@
+"""One command that does what SETUP.md used to ask a person to do by hand.
+
+Setup was five steps across three config files, each with its own silent
+failure: a bare command name that a GUI-launched client cannot resolve, a
+default scope that registers the server in one directory only, a hook file
+that is ignored entirely if its JSON is malformed. Anything that fragile gets
+skipped, and a product whose capture is not switched on has no product.
+
+Rules this follows, because it edits files the user did not write:
+
+  Plan first. Nothing changes without --apply, and the plan says exactly what.
+  Idempotent. Re-running reports "already done" instead of duplicating.
+  Back up before touching. Every modified file is copied aside first.
+  Refuse rather than guess. A settings file that does not parse is left alone:
+  rewriting it would destroy whatever the user had in it.
+  Absolute paths. The binary is resolved here, once, so no client has to.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+
+PLIST_LABEL = "com.liaison.capture"
+
+
+@dataclass
+class Step:
+    name: str
+    state: str  # todo | done | blocked | manual
+    detail: str
+    apply: Callable[[], str] | None = None
+
+
+def _bin_dir() -> Path:
+    return Path(sys.executable).parent
+
+
+def _tool(name: str) -> str:
+    """Absolute path to one of our own commands, next to this interpreter."""
+    # Windows installs console scripts as NAME.exe in the Scripts folder.
+    for candidate in (_bin_dir() / name, _bin_dir() / f"{name}.exe"):
+        if candidate.exists():
+            return str(candidate)
+    return shutil.which(name) or name
+
+
+def _backup(path: Path) -> Path | None:
+    if not path.exists():
+        return None
+    dest = path.with_name(f"{path.name}.liaison-bak-{time.strftime('%Y%m%d-%H%M%S')}")
+    shutil.copy2(path, dest)
+    return dest
+
+
+def _claude_dir() -> Path:
+    return Path(os.environ.get("CLAUDE_CONFIG_DIR", Path.home() / ".claude"))
+
+
+def _codex_dir() -> Path:
+    return Path(os.environ.get("CODEX_HOME", Path.home() / ".codex"))
+
+
+# --- Claude Code: MCP server ------------------------------------------------
+
+
+def _claude_mcp(run: Callable) -> Step:
+    if not shutil.which("claude"):
+        return Step(
+            "Claude Code: register the MCP server",
+            "blocked",
+            "`claude` is not on PATH. Install Claude Code, or skip this client.",
+        )
+    registered = Path.home() / ".claude.json"
+    try:
+        servers = (json.loads(registered.read_text()) or {}).get("mcpServers", {})
+    except (OSError, ValueError):
+        servers = {}
+    if "liaison" in servers:
+        return Step("Claude Code: register the MCP server", "done", "already registered at user scope")
+
+    def apply() -> str:
+        # --scope user is not optional: the default registers the server under
+        # the one directory the command was run in, and nowhere else.
+        r = run(
+            [
+                "claude",
+                "mcp",
+                "add",
+                "liaison",
+                "--scope",
+                "user",
+                "--env",
+                "LIAISON_AGENT=claude-code",
+                "--",
+                _tool("liaison-mcp"),
+            ]
+        )
+        if r.returncode != 0:
+            raise RuntimeError((r.stderr or r.stdout or "claude mcp add failed").strip())
+        return "registered at user scope"
+
+    return Step(
+        "Claude Code: register the MCP server",
+        "todo",
+        f"claude mcp add liaison --scope user -- {_tool('liaison-mcp')}",
+        apply,
+    )
+
+
+# --- OpenCode: MCP server ---------------------------------------------------
+# OpenCode has its own `mcp add`, which knows where its config lives and how it is
+# laid out (mcp.servers.<name> in v2), so setup asks it rather than editing the file.
+# Capture needs no hook: the scheduled scan reads OpenCode's database (opencode.py).
+
+
+def _opencode_dir() -> Path:
+    return Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "opencode"
+
+
+def _opencode_mcp(run: Callable) -> Step:
+    name = "OpenCode: register the MCP server"
+    if not shutil.which("opencode"):
+        return Step(name, "blocked", "`opencode` is not on PATH. Install OpenCode, or skip this client.")
+    for f in ("opencode.json", "opencode.jsonc"):
+        try:
+            if '"liaison"' in (_opencode_dir() / f).read_text(encoding="utf-8"):
+                return Step(name, "done", f"already registered in {f}")
+        except OSError:
+            pass
+
+    def apply() -> str:
+        r = run(
+            [
+                "opencode",
+                "mcp",
+                "add",
+                "--global",
+                "--env",
+                "LIAISON_AGENT=opencode",
+                "liaison",
+                "--",
+                _tool("liaison-mcp"),
+            ]
+        )
+        if r.returncode != 0:
+            raise RuntimeError((r.stderr or r.stdout or "opencode mcp add failed").strip())
+        return "registered in OpenCode's global config"
+
+    return Step(name, "todo", f"opencode mcp add --global liaison -- {_tool('liaison-mcp')}", apply)
+
+
+# --- Claude Code: Stop hook -------------------------------------------------
+
+
+def _stop_hook_command() -> str:
+    """Claude Code runs hooks through a shell (Git Bash on Windows), so the path is quoted
+    when it has a space and written with forward slashes on Windows."""
+    exe = str(_tool("liaison"))
+    if sys.platform == "win32":
+        exe = exe.replace("\\", "/")
+    if " " in exe or sys.platform == "win32":
+        exe = f'"{exe}"'
+    return f"{exe} capture --quiet"
+
+
+def _claude_hook() -> Step:
+    name = "Claude Code: capture after every turn (Stop hook)"
+    path = _claude_dir() / "settings.json"
+    data: dict = {}
+    if path.exists():
+        try:
+            data = json.loads(path.read_text(encoding="utf-8-sig")) or {}
+        except ValueError:
+            return Step(
+                name,
+                "blocked",
+                f"{path} is not valid JSON, so it was left alone. A malformed "
+                "settings file is ignored entirely by Claude Code; fix it first.",
+            )
+        if not isinstance(data, dict):
+            return Step(name, "blocked", f"{path} is not a JSON object; left alone.")
+
+    for group in (data.get("hooks") or {}).get("Stop", []) or []:
+        for hook in (group or {}).get("hooks", []) or []:
+            if "liaison" in str(hook.get("command", "")) and "capture" in str(hook.get("command", "")):
+                return Step(name, "done", "already installed")
+
+    def apply() -> str:
+        backup = _backup(path)
+        data.setdefault("hooks", {}).setdefault("Stop", []).append(
+            {
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": _stop_hook_command(),
+                        "async": True,  # a backup must never make anyone wait for a turn
+                        "timeout": 30,
+                    }
+                ]
+            }
+        )
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_name(path.name + ".tmp")
+        tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        os.replace(tmp, path)
+        return f"added to {path}" + (f" (backup: {backup.name})" if backup else "")
+
+    return Step(name, "todo", f"add a Stop hook running `{_stop_hook_command()}` to {path}", apply)
+
+
+# --- Codex ------------------------------------------------------------------
+
+
+def _codex() -> Step:
+    name = "Codex: register the MCP server"
+    cfg = _codex_dir() / "config.toml"
+    if not _codex_dir().is_dir():
+        return Step(name, "blocked", f"{_codex_dir()} does not exist; Codex is not installed here.")
+    text = cfg.read_text(encoding="utf-8") if cfg.exists() else ""
+    if "[mcp_servers.liaison]" in text:
+        return Step(name, "done", "already in config.toml")
+
+    block = (
+        f"\n[mcp_servers.liaison]\ncommand = {json.dumps(str(_tool('liaison-mcp')))}\n"
+        'env = { LIAISON_AGENT = "codex" }\n'
+    )
+
+    def apply() -> str:
+        backup = _backup(cfg)
+        cfg.write_text(text.rstrip("\n") + "\n" + block, encoding="utf-8")
+        return f"appended to {cfg}" + (f" (backup: {backup.name})" if backup else "")
+
+    return Step(name, "todo", f"append [mcp_servers.liaison] to {cfg}", apply)
+
+
+# --- the scan that covers clients with no hook ------------------------------
+
+
+def _plist_path() -> Path:
+    return Path.home() / "Library" / "LaunchAgents" / f"{PLIST_LABEL}.plist"
+
+
+def _plist() -> str:
+    log = Path.home() / ".liaison" / "capture.log"
+    return f"""<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key><string>{PLIST_LABEL}</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>{_tool("liaison")}</string>
+        <string>capture</string>
+        <string>--all</string>
+    </array>
+    <key>StartInterval</key><integer>120</integer>
+    <key>RunAtLoad</key><true/>
+    <key>StandardOutPath</key><string>{log}</string>
+    <key>StandardErrorPath</key><string>{log}</string>
+    <key>ProcessType</key><string>Background</string>
+    <key>LowPriorityIO</key><true/>
+    <key>Nice</key><integer>5</integer>
+</dict>
+</plist>
+"""
+
+
+TASK_NAME = "LiaisonCapture"
+_TIMER = "liaison-capture"
+
+
+def _win_task_command() -> str:
+    """What the scheduled task runs. pythonw has no console, so the task does not
+    flash a window on screen every two minutes; the console script is the fallback."""
+    pyw = _bin_dir() / "pythonw.exe"
+    if pyw.exists():
+        return f'"{pyw}" -m liaison.cli capture --all --quiet'
+    return f'"{_tool("liaison")}" capture --all --quiet'
+
+
+def _systemd_dir() -> Path:
+    return Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "systemd" / "user"
+
+
+def _systemd_units() -> tuple[str, str]:
+    service = (
+        "[Unit]\nDescription=Liaison: capture recent AI conversations into the local store\n\n"
+        "[Service]\nType=oneshot\n"
+        f"ExecStart={_tool('liaison')} capture --all --quiet\n"
+        "TimeoutStartSec=300\nUMask=0077\nNoNewPrivileges=true\nNice=10\n"
+    )
+    timer = (
+        "[Unit]\nDescription=Liaison: capture conversations every 2 minutes\n\n"
+        "[Timer]\nOnBootSec=1min\nOnUnitInactiveSec=2min\nAccuracySec=15s\n\n"
+        "[Install]\nWantedBy=timers.target\n"
+    )
+    return service, timer
+
+
+def _scheduled_scan(run: Callable) -> Step:
+    name = "Scheduled scan (covers clients with no hook, e.g. Codex)"
+    if sys.platform == "win32":
+        queried = run(["schtasks", "/Query", "/TN", TASK_NAME])
+        if getattr(queried, "returncode", 1) == 0:
+            return Step(name, "done", f"scheduled task {TASK_NAME} already exists")
+        command = _win_task_command()
+
+        def apply_win() -> str:
+            r = run(["schtasks", "/Create", "/SC", "MINUTE", "/MO", "2", "/TN", TASK_NAME, "/TR", command, "/F"])
+            if r.returncode != 0:
+                raise RuntimeError((r.stderr or r.stdout or "schtasks /Create failed").strip())
+            return f"scheduled task {TASK_NAME} created; runs every 2 minutes as you"
+
+        return Step(name, "todo", f"create scheduled task {TASK_NAME} (every 2 minutes, as you): {command}", apply_win)
+    if sys.platform != "darwin":
+        if not shutil.which("systemctl"):
+            return Step(name, "manual", f"add to crontab:  */2 * * * * {_tool('liaison')} capture --all")
+        unit_dir = _systemd_dir()
+        if (unit_dir / f"{_TIMER}.timer").exists():
+            return Step(name, "done", f"{_TIMER}.timer already installed")
+
+        def apply_systemd() -> str:
+            service, timer = _systemd_units()
+            unit_dir.mkdir(parents=True, exist_ok=True)
+            (unit_dir / f"{_TIMER}.service").write_text(service, encoding="utf-8")
+            (unit_dir / f"{_TIMER}.timer").write_text(timer, encoding="utf-8")
+            for cmd in (
+                ["systemctl", "--user", "daemon-reload"],
+                ["systemctl", "--user", "enable", "--now", f"{_TIMER}.timer"],
+            ):
+                r = run(cmd)
+                if r.returncode != 0:
+                    raise RuntimeError((r.stderr or r.stdout or " ".join(cmd) + " failed").strip())
+            return f"installed {_TIMER}.timer (every 2 minutes) and started it"
+
+        return Step(name, "todo", f"install {_TIMER}.timer in {unit_dir} (every 2 minutes) and start it", apply_systemd)
+    path = _plist_path()
+    if path.exists():
+        return Step(name, "done", f"{path.name} already installed")
+
+    def apply() -> str:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        (Path.home() / ".liaison").mkdir(parents=True, exist_ok=True)
+        path.write_text(_plist(), encoding="utf-8")
+        r = run(["launchctl", "load", str(path)])
+        if r.returncode != 0:
+            raise RuntimeError((r.stderr or r.stdout or "launchctl load failed").strip())
+        return f"installed {path.name}; runs every 2 minutes"
+
+    return Step(name, "todo", f"install {path} (every 2 minutes) and load it", apply)
+
+
+# --- driver -----------------------------------------------------------------
+
+
+def _default_run(cmd: list[str]):
+    return subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+
+
+def build_plan(run: Callable = _default_run) -> list[Step]:
+    return [_claude_mcp(run), _claude_hook(), _codex(), _opencode_mcp(run), _scheduled_scan(run)]
+
+
+def execute(steps: list[Step]) -> list[tuple[Step, str, bool]]:
+    """Run every todo step. One failure must not stop the others."""
+    out = []
+    for s in steps:
+        if s.state != "todo" or not s.apply:
+            out.append((s, s.detail, True))
+            continue
+        try:
+            out.append((s, s.apply(), True))
+        except Exception as exc:
+            out.append((s, str(exc), False))
+    return out
+
+
+# --- removal ----------------------------------------------------------------
+# The exact inverse of the above, with the same rules. Nothing here ever touches
+# ~/.liaison: taking the plumbing out must not cost anyone their context.
+
+
+def _is_ours(command: str) -> bool:
+    return "liaison" in command and "capture" in command
+
+
+def _remove_claude_mcp(run: Callable) -> Step:
+    name = "Claude Code: unregister the MCP server"
+    if not shutil.which("claude"):
+        return Step(name, "blocked", "`claude` is not on PATH; nothing to remove through it.")
+    try:
+        servers = (json.loads((Path.home() / ".claude.json").read_text()) or {}).get("mcpServers", {})
+    except (OSError, ValueError):
+        servers = {}
+    if "liaison" not in servers:
+        return Step(name, "done", "not registered")
+
+    def apply() -> str:
+        r = run(["claude", "mcp", "remove", "liaison", "--scope", "user"])
+        if r.returncode != 0:
+            raise RuntimeError((r.stderr or r.stdout or "claude mcp remove failed").strip())
+        return "unregistered"
+
+    return Step(name, "todo", "claude mcp remove liaison --scope user", apply)
+
+
+def _remove_claude_hook() -> Step:
+    name = "Claude Code: remove the capture hook"
+    path = _claude_dir() / "settings.json"
+    if not path.exists():
+        return Step(name, "done", "no settings file")
+    try:
+        data = json.loads(path.read_text(encoding="utf-8-sig")) or {}
+    except ValueError:
+        return Step(name, "blocked", f"{path} is not valid JSON, so it was left alone.")
+    stop = (data.get("hooks") or {}).get("Stop") or []
+    if not any(_is_ours(str(h.get("command", ""))) for g in stop for h in (g or {}).get("hooks", []) or []):
+        return Step(name, "done", "no liaison hook present")
+
+    def apply() -> str:
+        backup = _backup(path)
+        kept = []
+        for group in data["hooks"]["Stop"]:
+            hooks = [h for h in (group or {}).get("hooks", []) or [] if not _is_ours(str(h.get("command", "")))]
+            if hooks:
+                kept.append({**group, "hooks": hooks})
+        if kept:
+            data["hooks"]["Stop"] = kept
+        else:
+            del data["hooks"]["Stop"]
+            if not data["hooks"]:
+                del data["hooks"]
+        tmp = path.with_name(path.name + ".tmp")
+        tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        os.replace(tmp, path)
+        return f"removed from {path}" + (f" (backup: {backup.name})" if backup else "")
+
+    return Step(name, "todo", f"remove liaison's Stop hook from {path}; your other hooks stay", apply)
+
+
+def _strip_codex_block(text: str) -> str:
+    """Drop [mcp_servers.liaison] and any sub-tables, leaving every other line alone."""
+    out, skipping = [], False
+    for line in text.splitlines(keepends=True):
+        stripped = line.strip()
+        if stripped.startswith("["):
+            skipping = stripped.startswith("[mcp_servers.liaison]") or stripped.startswith("[mcp_servers.liaison.")
+        if not skipping:
+            out.append(line)
+    return "".join(out).rstrip("\n") + "\n" if out else ""
+
+
+def _remove_codex() -> Step:
+    name = "Codex: remove the MCP server"
+    cfg = _codex_dir() / "config.toml"
+    if not cfg.exists() or "[mcp_servers.liaison" not in cfg.read_text(encoding="utf-8"):
+        return Step(name, "done", "not configured")
+
+    def apply() -> str:
+        backup = _backup(cfg)
+        cfg.write_text(_strip_codex_block(cfg.read_text(encoding="utf-8")), encoding="utf-8")
+        return f"removed from {cfg}" + (f" (backup: {backup.name})" if backup else "")
+
+    return Step(name, "todo", f"remove [mcp_servers.liaison] from {cfg}; the rest of the file stays", apply)
+
+
+def _remove_opencode() -> Step:
+    name = "OpenCode: remove the MCP server"
+    cfg = _opencode_dir() / "opencode.json"
+    try:
+        data = json.loads(cfg.read_text(encoding="utf-8")) or {}
+    except OSError:
+        return Step(name, "done", "not configured")
+    except ValueError:
+        return Step(name, "blocked", f"{cfg} is not valid JSON, so it was left alone.")
+    servers = (data.get("mcp") or {}).get("servers") or {}
+    if "liaison" not in servers:
+        return Step(name, "done", "not configured")
+
+    def apply() -> str:
+        backup = _backup(cfg)
+        del servers["liaison"]
+        if not servers:
+            del data["mcp"]["servers"]
+            if not data["mcp"]:
+                del data["mcp"]
+        tmp = cfg.with_name(cfg.name + ".tmp")
+        tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        os.replace(tmp, cfg)
+        return f"removed from {cfg}" + (f" (backup: {backup.name})" if backup else "")
+
+    return Step(name, "todo", f"remove liaison from {cfg}; the rest of the file stays", apply)
+
+
+def _remove_scan(run: Callable) -> Step:
+    name = "Scheduled scan: stop and remove"
+    if sys.platform == "win32":
+        if getattr(run(["schtasks", "/Query", "/TN", TASK_NAME]), "returncode", 1) != 0:
+            return Step(name, "done", "not installed")
+
+        def apply_win() -> str:
+            r = run(["schtasks", "/Delete", "/TN", TASK_NAME, "/F"])
+            if r.returncode != 0:
+                raise RuntimeError((r.stderr or r.stdout or "schtasks /Delete failed").strip())
+            return f"deleted scheduled task {TASK_NAME}"
+
+        return Step(name, "todo", f"delete scheduled task {TASK_NAME}", apply_win)
+    if sys.platform != "darwin":
+        timer = _systemd_dir() / f"{_TIMER}.timer"
+        if not timer.exists():
+            return Step(
+                name,
+                "manual" if not shutil.which("systemctl") else "done",
+                "remove the `liaison capture --all` line from your crontab"
+                if not shutil.which("systemctl")
+                else "not installed",
+            )
+
+        def apply_systemd() -> str:
+            run(["systemctl", "--user", "disable", "--now", f"{_TIMER}.timer"])  # already stopped is fine
+            for f in (timer, timer.with_suffix(".service")):
+                f.unlink(missing_ok=True)
+            run(["systemctl", "--user", "daemon-reload"])
+            return f"stopped and removed {_TIMER}.timer"
+
+        return Step(name, "todo", f"stop and remove {_TIMER}.timer from {timer.parent}", apply_systemd)
+    path = _plist_path()
+    if not path.exists():
+        return Step(name, "done", "not installed")
+
+    def apply() -> str:
+        run(["launchctl", "unload", str(path)])  # already-unloaded is not an error
+        path.unlink()
+        return f"unloaded and deleted {path.name}"
+
+    return Step(name, "todo", f"launchctl unload, then delete {path}", apply)
+
+
+def build_removal_plan(run: Callable = _default_run) -> list[Step]:
+    return [_remove_claude_mcp(run), _remove_claude_hook(), _remove_codex(), _remove_opencode(), _remove_scan(run)]

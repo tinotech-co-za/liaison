@@ -1,0 +1,32 @@
+# Changelog
+
+All notable changes to this project are documented here.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.3.0] - 2026-12-07
+
+First open source release.
+
+### Added
+
+* Released under the Apache License 2.0.
+* Published on PyPI as `liaison-sync`; the import package is `liaison` and the commands are `liaison` and `liaison-mcp`.
+  It depends on the MCP SDK and pydantic.
+* A plugin extension point. Separate packages can add `liaison` subcommands and MCP tools and react to events, through
+  the `liaison.plugins` entry point group. `liaison plugins` lists what was found. See `docs/plugins.md`.
+* A copy-and-paste prompt in the README, and `llms-install.md`, so an AI agent can install and connect Liaison for you.
+* Project files for contributors: contributing guide, code of conduct, security policy, governance note, issue and pull
+  request templates.
+* Continuous integration on Linux, macOS and Windows for Python 3.10 to 3.13, a build check, a fresh-install smoke test
+  that performs an MCP handshake against the built wheel, and a tag-driven release workflow that publishes to PyPI with
+  trusted publishing.
+* `scripts/fresh-install-test.sh`: installs the built wheel on clean containers (Python 3.10, 3.12, 3.13 and Ubuntu 24.04)
+  and exercises the commands, the MCP server, capture, autosave recovery and the test suite from the sdist, with a
+  report under `evidence/fresh-install/`.
+
+[Unreleased]: https://github.com/tinotech-co-za/liaison/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/tinotech-co-za/liaison/releases/tag/v0.3.0

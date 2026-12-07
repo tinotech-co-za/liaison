@@ -1,0 +1,20 @@
+# Keep line endings stable on every platform.
+* text=auto eol=lf
+
+*.py text eol=lf
+*.md text eol=lf
+*.toml text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.json text eol=lf
+*.txt text eol=lf
+*.cfg text eol=lf
+*.sh text eol=lf
+LICENSE text eol=lf
+NOTICE text eol=lf
+
+# Binary files are never rewritten.
+*.png binary
+*.jpg binary
+*.gif binary
+*.zip binary

@@ -1,0 +1,1976 @@
+debconf: delaying package configuration, since apt-utils is not installed
+fresh install driver: image ubuntu:24.04, mode wheel, python 3.12.3 (/usr/bin/python3)
+os: Ubuntu 24.04.5 LTS; user uid 1001; work dir /tmp/fresh-install-7zstlmmg
+
+== scenario (a) Install from the built wheel: pip in a venv, pipx, uv tool
+  ok    no LIAISON_* variable in the container
+  ok    running as an ordinary user, not root  [uid 1001]
+  ok    no prior liaison or client configuration in the home directory
+  info  system packages: python3 3.12.3-0ubuntu2.1; python3-pip 24.0+dfsg-1ubuntu1.3; python3-venv 3.12.3-0ubuntu2.1
+  $ /usr/bin/python3 -m venv /tmp/fresh-install-7zstlmmg/env
+    exit 0 in 4.5s
+  ok    python -m venv creates an environment
+  $ /tmp/fresh-install-7zstlmmg/env/bin/python -m pip install --disable-pip-version-check /dist/liaison_sync-0.3.0-py3-none-any.whl
+    exit 0 in 21.3s
+    | Processing /dist/liaison_sync-0.3.0-py3-none-any.whl
+    | Collecting mcp>=1.23 (from liaison-sync==0.3.0)
+    |   Downloading mcp-2.3.0-py3-none-any.whl.metadata (6.6 kB)
+    | Collecting pydantic>=2.0 (from liaison-sync==0.3.0)
+    |   Downloading pydantic-2.14.4-py3-none-any.whl.metadata (143 kB)
+    |      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 144.0/144.0 kB 2.5 MB/s eta 0:00:00
+    | Collecting anyio>=4.9 (from mcp>=1.23->liaison-sync==0.3.0)
+    |   Downloading anyio-4.16.0-py3-n
+    | ... [7499 characters omitted] ...
+    | click-8.5.1 cryptography-51.0.1 h11-0.16.0 httpcore2-2.18.1 httpx2-2.18.1 idna-3.21 jsonschema-4.26.0 jsonschema-specifications-2025.9.1 liaison-sync-0.3.0 mcp-2.3.0 mcp-types-2.3.0 opentelemetry-api-1.46.1 pycparser-3.12 pydantic-2.14.4 pydantic-core-2.50.5 pyjwt-2.15.1 python-multipart-0.0.34 referencing-0.37.0 rpds-py-2026.9.1 sse-starlette-3.7.1 starlette-1.10.0 truststore-0.10.5 typing-extensions-4.16.0 typing-inspection-0.4.5 uvicorn-0.56.0
+  ok    pip install of the package into the venv succeeds  [Processing /dist/liaison_sync-0.3.0-py3-none-any.whl Collecting mcp>=1.23 (from liaison-sync==0.3.0) Downloading mcp-...]
+  $ /tmp/fresh-install-7zstlmmg/env/bin/python -c import importlib.metadata as m, json
+out = {}
+for name in ('liaison-sync', 'mcp', 'pydantic', 'pydantic-core', 'pip'):
+    try:
+        out[name] = m.version(name)
+    except m.PackageNotFoundError:
+        out[name] = None
+print(json.dumps(out))
+  ok    installed liaison-sync version matches the artifact  [installed 0.3.0, expected 0.3.0]
+  info  dependency versions: mcp 2.3.0, pydantic 2.14.4, pip 24.0
+  $ liaison --version
+    exit 0 in 0.2s
+    | liaison 0.3.0
+  ok    `liaison --version` prints the installed version  [liaison 0.3.0]
+  ok    both console scripts were installed  [liaison, liaison-mcp]
+  $ liaison-mcp
+    exit 0 in 2.0s
+  ok    venv: liaison-mcp exits cleanly when its client goes away
+  $ /usr/bin/python3 -m pip install --disable-pip-version-check /dist/liaison_sync-0.3.0-py3-none-any.whl
+    exit 1 in 0.9s
+    | error: externally-managed-environment
+    | 
+    | × This environment is externally managed
+    | ╰─> To install Python packages system-wide, try apt install
+    |     python3-xyz, where xyz is the package you are trying to
+    |     install.
+    |     
+    |     If you wish to install a non-Debian-packaged Python package,
+    |     create a virtual environment using python3 -m venv path/to/venv.
+    |     Then use path/to/venv/bin/python and path/to/venv/bin/pip. Make
+    |     sure you have python3-full
+    | ... [118 characters omitted] ...
+    | x install xyz, which will manage a
+    |     virtual environment for you. Make sure you have pipx installed.
+    |     
+    |     See /usr/share/doc/python3.12/README.venv for more information.
+    | 
+    | note: If you believe this is a mistake, please contact your Python installation or OS distribution provider. You can override this, at the risk of breaking your Python installation or OS, by passing --break-system-packages.
+    | hint: See PEP 668 for the detailed specification.
+  ok    bare `pip install` is refused with the operating system's own explanation (PEP 668)  [this image marks its Python as externally managed, so pip insists on a venv, pipx or uv]
+  info  observation: On this image a reader who runs only `pip install liaison-sync` is stopped by the system Python; the venv, pipx and uv flows work.
+  $ /usr/bin/python3 -m pip install --user --disable-pip-version-check pipx
+    exit 1 in 0.7s
+    | error: externally-managed-environment
+    | 
+    | × This environment is externally managed
+    | ╰─> To install Python packages system-wide, try apt install
+    |     python3-xyz, where xyz is the package you are trying to
+    |     install.
+    |     
+    |     If you wish to install a non-Debian-packaged Python package,
+    |     create a virtual environment using python3 -m venv path/to/venv.
+    |     Then use path/to/venv/bin/python and path/to/venv/bin/pip. Make
+    |     sure you have python3-full
+    | ... [118 characters omitted] ...
+    | x install xyz, which will manage a
+    |     virtual environment for you. Make sure you have pipx installed.
+    |     
+    |     See /usr/share/doc/python3.12/README.venv for more information.
+    | 
+    | note: If you believe this is a mistake, please contact your Python installation or OS distribution provider. You can override this, at the risk of breaking your Python installation or OS, by passing --break-system-packages.
+    | hint: See PEP 668 for the detailed specification.
+  $ /usr/bin/python3 -m venv /tmp/fresh-install-7zstlmmg/tools-pipx
+    exit 0 in 5.7s
+  $ /tmp/fresh-install-7zstlmmg/tools-pipx/bin/python -m pip install --disable-pip-version-check pipx
+    exit 0 in 4.0s
+    | Collecting pipx
+    |   Downloading pipx-1.19.3-py3-none-any.whl.metadata (4.8 kB)
+    | Collecting argcomplete>=3.7.2 (from pipx)
+    |   Downloading argcomplete-3.8.0-py3-none-any.whl.metadata (16 kB)
+    | Collecting filelock>=4.2 (from pipx)
+    |   Downloading filelock-4.3.3-py3-none-any.whl.metadata (2.3 kB)
+    | Collecting packaging>=26.3 (from pipx)
+    |   Downloading packaging-26.4-py3-none-any.whl.metadata (3.5 kB)
+    | Collecting platformdirs>=4.12.2 (from pipx)
+    |   Downloading pla
+    | ... [904 characters omitted] ...
+    | ━━ 94.3/94.3 kB 3.4 MB/s eta 0:00:00
+    | Downloading userpath-1.9.2-py3-none-any.whl (9.1 kB)
+    | Downloading click-8.5.1-py3-none-any.whl (126 kB)
+    |    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 126.2/126.2 kB 4.1 MB/s eta 0:00:00
+    | Installing collected packages: platformdirs, packaging, filelock, click, argcomplete, userpath, pipx
+    | Successfully installed argcomplete-3.8.0 click-8.5.1 filelock-4.3.3 packaging-26.4 pipx-1.19.3 platformdirs-4.14.9 userpath-1.9.2
+  $ pipx --version
+    exit 0 in 0.2s
+    | 1.19.3
+  ok    pipx is installed (pip in a helper venv (pip --user is refused by PEP 668))  [1.19.3]
+  $ pipx install /dist/liaison_sync-0.3.0-py3-none-any.whl
+    exit 0 in 26.4s
+    | installed package liaison-sync 0.3.0, installed using Python 3.12.3
+    |   These apps are now available
+    |     - liaison
+    |     - liaison-mcp
+    | 
+    | creating virtual environment...
+    | creating shared libraries...
+    | upgrading shared libraries...
+    | installing liaison-sync from spec '/dist/liaison_sync-0.3.0-py3-none-any.whl'...
+    | done! ✨ 🌟 ✨
+  ok    pipx install succeeds  [installed package liaison-sync 0.3.0, installed using Python 3.12.3 These apps are now available - liaison - liaison-...]
+  $ pipx ensurepath
+    exit 0 in 0.7s
+    | /tmp/fresh-install-7zstlmmg/home-a-pipx/.local/bin is already in PATH.
+    | 
+    | Otherwise pipx is ready to go! ✨ 🌟 ✨
+    | 
+    | ⚠️  All pipx binary directories are already in PATH. To add them again anyway,
+    | try again with the '--force' flag.
+  $ pipx list
+    exit 0 in 0.5s
+    | venvs are in /tmp/fresh-install-7zstlmmg/home-a-pipx/.local/share/pipx/venvs
+    | apps are exposed on your $PATH at /tmp/fresh-install-7zstlmmg/home-a-pipx/.local/bin
+    | manual pages are exposed at /tmp/fresh-install-7zstlmmg/home-a-pipx/.local/share/man
+    | shell completions are exposed at /tmp/fresh-install-7zstlmmg/home-a-pipx/.local/share
+    |    package liaison-sync 0.3.0, installed using Python 3.12.3
+    |     - liaison
+    |     - liaison-mcp
+  ok    pipx list shows the package  [venvs are in /tmp/fresh-install-7zstlmmg/home-a-pipx/.local/share/pipx/venvs apps are exposed on your $PATH at /tmp/f...]
+  $ liaison --version
+    exit 0 in 0.4s
+    | liaison 0.3.0
+  ok    pipx: `liaison --version` works  [liaison 0.3.0]
+  $ liaison doctor
+    exit 0 in 2.2s
+    | python      3.12.3  (/tmp/fresh-install-7zstlmmg/home-a-pipx/.local/share/pipx/venvs/liaison-sync/bin/python)
+    | mcp sdk     2.3.0  -> MCPServer (2.x)
+    | liaison-mcp /tmp/fresh-install-7zstlmmg/home-a-pipx/.local/bin/liaison-mcp
+    | workspace   demo-app  (/tmp/fresh-install-7zstlmmg/home-a-pipx/.liaison/demo-app)
+    |   from      project root /tmp/fresh-install-7zstlmmg/home-a-pipx/work/demo-app
+    | store       0 entries, 0 current
+    | clients     none have written yet
+    | plugins     none installed
+    | autosave    on, every 30s and on exit
+    | 
+    | OK -- server should start. If a client still cannot reach it, the
+    | problem is that client's config, not this install.
+  ok    pipx: `liaison doctor` passes  [python 3.12.3 (/tmp/fresh-install-7zstlmmg/home-a-pipx/.local/share/pipx/venvs/liaison-sync/bin/python) mcp sdk 2.3.0...]
+  $ liaison-mcp
+    exit 0 in 1.7s
+  ok    pipx: liaison-mcp exits cleanly when its client goes away
+  $ /usr/bin/python3 -m pip install --user --disable-pip-version-check uv
+    exit 1 in 0.8s
+    | error: externally-managed-environment
+    | 
+    | × This environment is externally managed
+    | ╰─> To install Python packages system-wide, try apt install
+    |     python3-xyz, where xyz is the package you are trying to
+    |     install.
+    |     
+    |     If you wish to install a non-Debian-packaged Python package,
+    |     create a virtual environment using python3 -m venv path/to/venv.
+    |     Then use path/to/venv/bin/python and path/to/venv/bin/pip. Make
+    |     sure you have python3-full
+    | ... [118 characters omitted] ...
+    | x install xyz, which will manage a
+    |     virtual environment for you. Make sure you have pipx installed.
+    |     
+    |     See /usr/share/doc/python3.12/README.venv for more information.
+    | 
+    | note: If you believe this is a mistake, please contact your Python installation or OS distribution provider. You can override this, at the risk of breaking your Python installation or OS, by passing --break-system-packages.
+    | hint: See PEP 668 for the detailed specification.
+  $ /usr/bin/python3 -m venv /tmp/fresh-install-7zstlmmg/tools-uv
+    exit 0 in 6.7s
+  $ /tmp/fresh-install-7zstlmmg/tools-uv/bin/python -m pip install --disable-pip-version-check uv
+    exit 0 in 10.1s
+    | Collecting uv
+    |   Downloading uv-0.13.13-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (11 kB)
+    | Downloading uv-0.13.13-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (17.9 MB)
+    |    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 17.9/17.9 MB 2.3 MB/s eta 0:00:00
+    | Installing collected packages: uv
+    | Successfully installed uv-0.13.13
+  $ uv --version
+    exit 0 in 0.0s
+    | uv 0.13.13 (x86_64-unknown-linux-gnu)
+  ok    uv is installed (pip in a helper venv (pip --user is refused by PEP 668))  [uv 0.13.13 (x86_64-unknown-linux-gnu)]
+  $ uv tool install /dist/liaison_sync-0.3.0-py3-none-any.whl
+    exit 0 in 7.3s
+    | Resolved 29 packages in 2.19s
+    | Downloading cryptography (4.7MiB)
+    | Downloading pydantic-core (2.2MiB)
+    |  Downloaded pydantic-core
+    |  Downloaded cryptography
+    | Prepared 29 packages in 4.57s
+    | Installed 29 packages in 114ms
+    |  + annotated-types==0.8.0
+    |  + anyio==4.16.0
+    |  + attrs==26.1.0
+    |  + cffi==2.1.1
+    |  + click==8.5.1
+    |  + cryptography==51.0.1
+    |  + h11==0.16.0
+    |  + httpcore2==2.18.1
+    |  + httpx2==2.18.1
+    |  + idna==3.21
+    |  + jsonschema==4.26.0
+    |  + jsonschema-specifications==2025
+    | ... [38 characters omitted] ...
+    | :///dist/liaison_sync-0.3.0-py3-none-any.whl)
+    |  + mcp==2.3.0
+    |  + mcp-types==2.3.0
+    |  + opentelemetry-api==1.46.1
+    |  + pycparser==3.12
+    |  + pydantic==2.14.4
+    |  + pydantic-core==2.50.5
+    |  + pyjwt==2.15.1
+    |  + python-multipart==0.0.34
+    |  + referencing==0.37.0
+    |  + rpds-py==2026.9.1
+    |  + sse-starlette==3.7.1
+    |  + starlette==1.10.0
+    |  + truststore==0.10.5
+    |  + typing-extensions==4.16.0
+    |  + typing-inspection==0.4.5
+    |  + uvicorn==0.56.0
+    | Installed 2 executables: liaison, liaison-mcp
+  ok    uv tool install succeeds  [Resolved 29 packages in 2.19s Downloading cryptography (4.7MiB) Downloading pydantic-core (2.2MiB) Downloaded pydanti...]
+  $ uv tool list
+    exit 0 in 0.2s
+    | liaison-sync v0.3.0
+    | - liaison
+    | - liaison-mcp
+  ok    uv tool list shows the package  [liaison-sync v0.3.0 - liaison - liaison-mcp]
+  $ liaison --version
+    exit 0 in 0.8s
+    | liaison 0.3.0
+  ok    uv: `liaison --version` works  [liaison 0.3.0]
+  $ liaison doctor
+    exit 0 in 2.6s
+    | python      3.12.3  (/tmp/fresh-install-7zstlmmg/home-a-uv/.local/share/uv/tools/liaison-sync/bin/python)
+    | mcp sdk     2.3.0  -> MCPServer (2.x)
+    | liaison-mcp /tmp/fresh-install-7zstlmmg/home-a-uv/.local/bin/liaison-mcp
+    | workspace   demo-app  (/tmp/fresh-install-7zstlmmg/home-a-uv/.liaison/demo-app)
+    |   from      project root /tmp/fresh-install-7zstlmmg/home-a-uv/work/demo-app
+    | store       0 entries, 0 current
+    | clients     none have written yet
+    | plugins     none installed
+    | autosave    on, every 30s and on exit
+    | 
+    | OK -- server should start. If a client still cannot reach it, the
+    | problem is that client's config, not this install.
+  ok    uv: `liaison doctor` passes  [python 3.12.3 (/tmp/fresh-install-7zstlmmg/home-a-uv/.local/share/uv/tools/liaison-sync/bin/python) mcp sdk 2.3.0 -> ...]
+  $ liaison-mcp
+    exit 0 in 1.7s
+  ok    uv: liaison-mcp exits cleanly when its client goes away
+-- scenario (a) PASS in 101.7s
+
+== scenario (b) Command line basics: --help, doctor, plugins, status
+  $ liaison --help
+    exit 0 in 0.4s
+    | usage: liaison [-h] [--workspace WORKSPACE] [--no-plugins] [--version]
+    |                {status,doctor,brief,review,projects,report,capture,import,setup,note,search,export,plugins}
+    |                ...
+    | 
+    | Command line access to the same store the MCP server uses. This exists for the
+    | client that has no MCP support, or the one you are locked out of. `liaison
+    | brief | pbcopy` and paste into any chat window is the floor of the product --
+    | it works with a web
+    | ... [841 characters omitted] ...
+    |    capture
+    |     note                record one entry
+    |     search              query the librarian
+    |     export              dump the whole store as markdown
+    |     plugins             list installed plugins and what happened to them
+    | 
+    | options:
+    |   -h, --help            show this help message and exit
+    |   --workspace WORKSPACE
+    |   --no-plugins          run without plugins (put it before the command)
+    |   --version             show program's version number and exit
+  ok    `liaison --help` exits 0 and lists the commands  [missing: []]
+  $ liaison doctor
+    exit 0 in 1.5s
+    | python      3.12.3  (/tmp/fresh-install-7zstlmmg/env/bin/python)
+    | mcp sdk     2.3.0  -> MCPServer (2.x)
+    | liaison-mcp /tmp/fresh-install-7zstlmmg/env/bin/liaison-mcp
+    | workspace   demo-app  (/tmp/fresh-install-7zstlmmg/home-b/.liaison/demo-app)
+    |   from      project root /tmp/fresh-install-7zstlmmg/home-b/work/demo-app
+    | store       0 entries, 0 current
+    | clients     none have written yet
+    | plugins     none installed
+    | autosave    on, every 30s and on exit
+    | 
+    | OK -- server should start. If a client still cannot reach it, the
+    | problem is that client's config, not this install.
+  ok    `liaison doctor` on a pristine box exits 0  [python 3.12.3 (/tmp/fresh-install-7zstlmmg/env/bin/python) mcp sdk 2.3.0 -> MCPServer (2.x) liaison-mcp /tmp/fresh-in...]
+  ok    doctor output mentions `python`  [python 3.12.3 (/tmp/fresh-install-7zstlmmg/env/bin/python) mcp sdk 2.3.0 -> MCPServer (2.x) liaison-mcp /tmp/fresh-in...]
+  ok    doctor output mentions `mcp sdk`  [python 3.12.3 (/tmp/fresh-install-7zstlmmg/env/bin/python) mcp sdk 2.3.0 -> MCPServer (2.x) liaison-mcp /tmp/fresh-in...]
+  ok    doctor output mentions `liaison-mcp`  [python 3.12.3 (/tmp/fresh-install-7zstlmmg/env/bin/python) mcp sdk 2.3.0 -> MCPServer (2.x) liaison-mcp /tmp/fresh-in...]
+  ok    doctor output mentions `workspace   demo-app`  [python 3.12.3 (/tmp/fresh-install-7zstlmmg/env/bin/python) mcp sdk 2.3.0 -> MCPServer (2.x) liaison-mcp /tmp/fresh-in...]
+  ok    doctor output mentions `plugins     none installed`  [python 3.12.3 (/tmp/fresh-install-7zstlmmg/env/bin/python) mcp sdk 2.3.0 -> MCPServer (2.x) liaison-mcp /tmp/fresh-in...]
+  ok    doctor output mentions `OK --`  [python 3.12.3 (/tmp/fresh-install-7zstlmmg/env/bin/python) mcp sdk 2.3.0 -> MCPServer (2.x) liaison-mcp /tmp/fresh-in...]
+  ok    doctor reports no problems
+  $ liaison doctor
+    exit 1 in 1.4s
+    | python      3.12.3  (/tmp/fresh-install-7zstlmmg/env/bin/python)
+    | mcp sdk     2.3.0  -> MCPServer (2.x)
+    | liaison-mcp /tmp/fresh-install-7zstlmmg/env/bin/liaison-mcp
+    | workspace   default  (/tmp/fresh-install-7zstlmmg/home-b/.liaison/default)
+    |   from      unknown
+    |   WARNING: this directory is not inside a project, so context is
+    |   going to a shared catch-all store. Set LIAISON_WORKSPACE, or
+    |   launch the client from the project directory.
+    | store       0 entries, 0 current
+    | clients     none have written yet
+    | plugins     none installed
+    | autosave    on, every 30s and on exit
+    | 
+    | PROBLEMS:
+    |   - workspace could not be resolved from the current directory
+  ok    doctor started in the home directory exits 1 and says why  [python 3.12.3 (/tmp/fresh-install-7zstlmmg/env/bin/python) mcp sdk 2.3.0 -> MCPServer (2.x) liaison-mcp /tmp/fresh-in...]
+  $ /tmp/fresh-install-7zstlmmg/env/bin/liaison doctor
+    exit 1 in 1.7s
+    | python      3.12.3  (/tmp/fresh-install-7zstlmmg/env/bin/python)
+    | mcp sdk     2.3.0  -> MCPServer (2.x)
+    | liaison-mcp NOT ON PATH
+    | workspace   demo-app  (/tmp/fresh-install-7zstlmmg/home-b/.liaison/demo-app)
+    |   from      project root /tmp/fresh-install-7zstlmmg/home-b/work/demo-app
+    | store       0 entries, 0 current
+    | clients     none have written yet
+    | plugins     none installed
+    | autosave    on, every 30s and on exit
+    | 
+    | PROBLEMS:
+    |   - liaison-mcp is not on PATH -- reinstall, or use an absolute path in client configs
+  ok    doctor without the venv on PATH exits 1 and says liaison-mcp is not on PATH  [python 3.12.3 (/tmp/fresh-install-7zstlmmg/env/bin/python) mcp sdk 2.3.0 -> MCPServer (2.x) liaison-mcp NOT ON PATH w...]
+  $ liaison plugins
+    exit 0 in 0.5s
+    | No plugins installed.
+  ok    `liaison plugins` exits 0 and reports none installed  [No plugins installed.]
+  $ liaison status
+    exit 0 in 0.5s
+    | workspace: demo-app  (from project)
+    | path: /tmp/fresh-install-7zstlmmg/home-b/.liaison/demo-app
+    | entries: 0 (0 current)
+    | clients: none
+  ok    `liaison status` exits 0 and shows an empty store for this project  [workspace: demo-app (from project) path: /tmp/fresh-install-7zstlmmg/home-b/.liaison/demo-app entries: 0 (0 current) ...]
+  ok    read-only commands did not create ~/.liaison
+  ok    no command printed a traceback
+-- scenario (b) PASS in 5.9s
+
+== scenario (c) liaison setup: dry run, apply, idempotence, clients that are absent, unknown names
+  $ liaison setup
+    exit 0 in 0.3s
+    | Plan (nothing has been changed):
+    | 
+    |   [!] Claude Code: register the MCP server
+    |       `claude` is not on PATH. Install Claude Code, or skip this client.
+    |   [ ] Claude Code: capture after every turn (Stop hook)
+    |       add a Stop hook running `/tmp/fresh-install-7zstlmmg/env/bin/liaison capture --quiet` to /tmp/fresh-install-7zstlmmg/home-c/fake-claude/settings.json
+    |   [ ] Codex: register the MCP server
+    |       append [mcp_servers.liaison] to /tmp/fresh-install-7zstlmmg/home-c/fake-codex/config.toml
+    |   [!] OpenCode: register the MCP server
+    |       `opencode` is not on PATH. Install OpenCode, or skip this client.
+    |   [~] Scheduled scan (covers clients with no hook, e.g. Codex)
+    |       add to crontab:  */2 * * * * /tmp/fresh-install-7zstlmmg/env/bin/liaison capture --all
+    | 
+    | 2 change(s) pending. Run `liaison setup --apply` to make them; every file is backed up first.
+  ok    `liaison setup` (dry run) exits 0 and says nothing was changed  [Plan (nothing has been changed): [!] Claude Code: register the MCP server `claude` is not on PATH. Install Claude Cod...]
+  ok    dry run left both client files byte for byte unchanged
+  ok    dry run lists the Codex step against the fake CODEX_HOME  [Plan (nothing has been changed): [!] Claude Code: register the MCP server `claude` is not on PATH. Install Claude Cod...]
+  ok    clients that are not installed are named, not hidden  [Plan (nothing has been changed): [!] Claude Code: register the MCP server `claude` is not on PATH. Install Claude Cod...]
+  $ liaison setup --apply
+    exit 0 in 0.4s
+    | [!] Claude Code: register the MCP server
+    |       `claude` is not on PATH. Install Claude Code, or skip this client.
+    |   [x] Claude Code: capture after every turn (Stop hook)
+    |       added to /tmp/fresh-install-7zstlmmg/home-c/fake-claude/settings.json (backup: settings.json.liaison-bak-20261207-142648)
+    |   [x] Codex: register the MCP server
+    |       appended to /tmp/fresh-install-7zstlmmg/home-c/fake-codex/config.toml (backup: config.toml.liaison-bak-20261207-142648)
+    |   [!] OpenCode: register the MCP server
+    |       `opencode` is not on PATH. Install OpenCode, or skip this client.
+    |   [~] Scheduled scan (covers clients with no hook, e.g. Codex)
+    |       add to crontab:  */2 * * * * /tmp/fresh-install-7zstlmmg/env/bin/liaison capture --all
+    | 
+    | Restart any AI client that was already running: MCP servers are launched once, when a session starts.
+  ok    `liaison setup --apply` exits 0  [[!] Claude Code: register the MCP server `claude` is not on PATH. Install Claude Code, or skip this client. [x] Claud...]
+  ok    settings.json is still valid JSON after apply
+  ok    the capture hook was added and points at an absolute path  [echo mine; /tmp/fresh-install-7zstlmmg/env/bin/liaison capture --quiet]
+  ok    the user's own hook and settings survived  [{"theme": "dark", "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "echo mine"}]}, {"hooks": [{"type": "c...]
+  ok    config.toml is still valid TOML after apply
+  ok    Codex registration carries an absolute command and LIAISON_AGENT  [{"command": "/tmp/fresh-install-7zstlmmg/env/bin/liaison-mcp", "env": {"LIAISON_AGENT": "codex"}}]
+  ok    the user's own Codex settings survived  [{"model": "fixture-model", "mcp_servers": {"other": {"command": "/usr/bin/other"}, "liaison": {"command": "/tmp/fresh...]
+  ok    each modified file was backed up first  [config.toml.liaison-bak-20261207-142648, settings.json.liaison-bak-20261207-142648]
+  $ liaison setup --apply
+    exit 0 in 0.3s
+    | [!] Claude Code: register the MCP server
+    |       `claude` is not on PATH. Install Claude Code, or skip this client.
+    |   [x] Claude Code: capture after every turn (Stop hook)
+    |       already installed
+    |   [x] Codex: register the MCP server
+    |       already in config.toml
+    |   [!] OpenCode: register the MCP server
+    |       `opencode` is not on PATH. Install OpenCode, or skip this client.
+    |   [~] Scheduled scan (covers clients with no hook, e.g. Codex)
+    |       add to crontab:  */2 * * * * /tmp/fresh-install-7zstlmmg/env/bin/liaison capture --all
+    | 
+    | Restart any AI client that was already running: MCP servers are launched once, when a session starts.
+  ok    a second `--apply` exits 0  [[!] Claude Code: register the MCP server `claude` is not on PATH. Install Claude Code, or skip this client. [x] Claud...]
+  ok    a second `--apply` changes nothing
+  ok    a second `--apply` reports the steps as already done  [[!] Claude Code: register the MCP server `claude` is not on PATH. Install Claude Code, or skip this client. [x] Claud...]
+  ok    no new backups were made by the second apply
+  $ liaison setup --remove --apply
+    exit 0 in 0.3s
+    | [!] Claude Code: unregister the MCP server
+    |       `claude` is not on PATH; nothing to remove through it.
+    |   [x] Claude Code: remove the capture hook
+    |       removed from /tmp/fresh-install-7zstlmmg/home-c/fake-claude/settings.json (backup: settings.json.liaison-bak-20261207-142649)
+    |   [x] Codex: remove the MCP server
+    |       removed from /tmp/fresh-install-7zstlmmg/home-c/fake-codex/config.toml (backup: config.toml.liaison-bak-20261207-142649)
+    |   [x] OpenCode: remove the MCP server
+    |       not configured
+    |   [~] Scheduled scan: stop and remove
+    |       remove the `liaison capture --all` line from your crontab
+    | 
+    | Restart any AI client that was already running: MCP servers are launched once, when a session starts.
+  ok    `liaison setup --remove --apply` exits 0  [[!] Claude Code: unregister the MCP server `claude` is not on PATH; nothing to remove through it. [x] Claude Code: re...]
+  ok    removal took only liaison's entries out  [['echo mine'] ['other']]
+  $ liaison setup --apply
+    exit 0 in 0.3s
+    | [!] Claude Code: register the MCP server
+    |       `claude` is not on PATH. Install Claude Code, or skip this client.
+    |   [x] Claude Code: capture after every turn (Stop hook)
+    |       added to /tmp/fresh-install-7zstlmmg/home-c/no-claude/settings.json
+    |   [x] Codex: register the MCP server
+    |       appended to /tmp/fresh-install-7zstlmmg/home-c/bare-codex/config.toml
+    |   [!] OpenCode: register the MCP server
+    |       `opencode` is not on PATH. Install OpenCode, or skip this client.
+    |   [~] Scheduled scan (covers clients with no hook, e.g. Codex)
+    |       add to crontab:  */2 * * * * /tmp/fresh-install-7zstlmmg/env/bin/liaison capture --all
+    | 
+    | Restart any AI client that was already running: MCP servers are launched once, when a session starts.
+  ok    an empty CODEX_HOME gets a valid config.toml
+  $ liaison setup --apply
+    exit 0 in 0.3s
+    | [!] Claude Code: register the MCP server
+    |       `claude` is not on PATH. Install Claude Code, or skip this client.
+    |   [x] Claude Code: capture after every turn (Stop hook)
+    |       added to /tmp/fresh-install-7zstlmmg/home-c/no-claude-2/settings.json
+    |   [!] Codex: register the MCP server
+    |       /tmp/fresh-install-7zstlmmg/home-c/no-such-codex does not exist; Codex is not installed here.
+    |   [!] OpenCode: register the MCP server
+    |       `opencode` is not on PATH. Install OpenCode, or skip this client.
+    |   [~] Scheduled scan (covers clients with no hook, e.g. Codex)
+    |       add to crontab:  */2 * * * * /tmp/fresh-install-7zstlmmg/env/bin/liaison capture --all
+    | 
+    | Restart any AI client that was already running: MCP servers are launched once, when a session starts.
+  ok    a client that is not installed gives a clear message, exit 0, and no directory is invented  [[!] Claude Code: register the MCP server `claude` is not on PATH. Install Claude Code, or skip this client. [x] Claud...]
+  $ liaison setup --apply
+    exit 0 in 0.3s
+    | [!] Claude Code: register the MCP server
+    |       `claude` is not on PATH. Install Claude Code, or skip this client.
+    |   [!] Claude Code: capture after every turn (Stop hook)
+    |       /tmp/fresh-install-7zstlmmg/home-c/broken-claude/settings.json is not valid JSON, so it was left alone. A malformed settings file is ignored entirely by Claude Code; fix it first.
+    |   [!] Codex: register the MCP server
+    |       /tmp/fresh-install-7zstlmmg/home-c/no-such-codex does not exist; Codex is not installed here.
+    |   [!] OpenCode: register the MCP server
+    |       `opencode` is not on PATH. Install OpenCode, or skip this client.
+    |   [~] Scheduled scan (covers clients with no hook, e.g. Codex)
+    |       add to crontab:  */2 * * * * /tmp/fresh-install-7zstlmmg/env/bin/liaison capture --all
+    | 
+    | Restart any AI client that was already running: MCP servers are launched once, when a session starts.
+  ok    a malformed settings.json is refused with a clear message and left untouched  [[!] Claude Code: register the MCP server `claude` is not on PATH. Install Claude Code, or skip this client. [!] Claud...]
+  $ liaison setup --apply
+    exit 0 in 0.3s
+    | [x] Claude Code: register the MCP server
+    |       registered at user scope
+    |   [x] Claude Code: capture after every turn (Stop hook)
+    |       added to /tmp/fresh-install-7zstlmmg/home-c/stub-claude/settings.json
+    |   [!] Codex: register the MCP server
+    |       /tmp/fresh-install-7zstlmmg/home-c/no-such-codex does not exist; Codex is not installed here.
+    |   [x] OpenCode: register the MCP server
+    |       registered in OpenCode's global config
+    |   [~] Scheduled scan (covers clients with no hook, e.g. Codex)
+    |       add to crontab:  */2 * * * * /tmp/fresh-install-7zstlmmg/env/bin/liaison capture --all
+    | 
+    | Restart any AI client that was already running: MCP servers are launched once, when a session starts.
+  ok    with `claude` and `opencode` present, setup calls their own `mcp add` with absolute paths  [claude mcp add liaison --scope user --env LIAISON_AGENT=claude-code -- /tmp/fresh-install-7zstlmmg/env/bin/liaison-mc...]
+  info  stub clients: claude and opencode were small shell scripts that only record their arguments; no real client ran
+  $ liaison setup nosuchclient
+    exit 2 in 0.3s
+    | usage: liaison [-h] [--workspace WORKSPACE] [--no-plugins] [--version]
+    |                {status,doctor,brief,review,projects,report,capture,import,setup,note,search,export,plugins}
+    |                ...
+    | liaison: error: unrecognized arguments: nosuchclient
+  ok    `setup nosuchclient` exits 2 with a usage message and no traceback  [usage: liaison [-h] [--workspace WORKSPACE] [--no-plugins] [--version] {status,doctor,brief,review,projects,report,ca...]
+  $ liaison setup --client nosuchclient
+    exit 2 in 0.5s
+    | usage: liaison [-h] [--workspace WORKSPACE] [--no-plugins] [--version]
+    |                {status,doctor,brief,review,projects,report,capture,import,setup,note,search,export,plugins}
+    |                ...
+    | liaison: error: unrecognized arguments: --client nosuchclient
+  ok    `setup --client nosuchclient` exits 2 with a usage message and no traceback  [usage: liaison [-h] [--workspace WORKSPACE] [--no-plugins] [--version] {status,doctor,brief,review,projects,report,ca...]
+-- scenario (c) PASS in 3.4s
+
+== scenario (d) MCP server over stdio, all six tools, driven with the real mcp client
+  ok    initialize succeeds and the server names itself `liaison`  [Implementation(name='liaison', title=None, version='', description=None, website_url=None, icons=None)]
+  ok    the server hands the client its usage instructions
+  ok    exactly the six tools are listed  [liaison_handoff, liaison_note, liaison_resume, liaison_search, liaison_status, liaison_supersede]
+  ok    every tool has a description and an input schema
+  ok    the `resume` prompt is offered  [['resume']]
+  ok    the liaison://conversations resource is offered  [['liaison://conversations']]
+  ok    liaison_note records a decision  [Recorded decision `57b3f074fb88`: Stream the export row by row]
+  ok    liaison_note records an open question  [Recorded question `12b2423ea3fb`: Do credit notes belong in the same file as invoices?]
+  ok    the same note sent twice is recognised as a retry, not written twice  [Already recorded as `57b3f074fb88` (decision): Stream the export row by row. Nothing new was written.]
+  ok    an invalid kind is refused with the list of valid ones  [Invalid kind 'rumour'. Use one of: artifact, decision, fact, question, state.]
+  ok    liaison_resume returns a brief with the decision and the open question  [**Workspace `demo-app`** -- resolved from the project directory this client was launched in. Do not ask the user whic...]
+  ok    liaison_search finds the note by its words (BM25)  [2 result(s) for 'credit notes bookkeeper': ### Do credit notes belong in the same file as invoices? `12b2423ea3fb` | ...]
+  ok    liaison_search matches words in the body  [2 result(s) for 'memory customer invoices': ### Stream the export row by row `57b3f074fb88` | decision | claude-code ...]
+  ok    a search with no match says so without an error  [No context recorded for 'zebra giraffe xylophone'. Say so plainly rather than inferring an answer -- an empty result ...]
+  ok    liaison_supersede replaces the decision  [`e47d358320ba` supersedes `57b3f074fb88` (Stream the export row by row).]
+  ok    superseding an unknown id is a clear message  [No entry `000000000000` in workspace `demo-app`.]
+  ok    a question can be resolved with liaison_supersede  [`1eea97938d0b` supersedes `3e6a63fd9117` (Which delimiter does the bookkeeper's tool expect?).]
+  ok    the superseded decision is no longer live  [new e47d358320ba]
+  ok    the old entry still exists in the log (nothing is deleted)
+  ok    search ranks the replacement above the old entry and marks the old one as history  [2 result(s) for 'stream the export': ### Stream the export in chunks of 1000 rows `e47d358320ba` | decision | claude-...]
+  ok    liaison_handoff returns a brief that carries the current decision and the open question  [## Give the user this line to paste anywhere liaison_resume ref: 35eb0d _Or `ref: demo-app` for the whole project. Ei...]
+  ok    the brief leaves out the superseded decision and the resolved question  [## Give the user this line to paste anywhere liaison_resume ref: 35eb0d _Or `ref: demo-app` for the whole project. Ei...]
+  ok    the brief carries the handoff note and a line to paste into another client  [## Give the user this line to paste anywhere liaison_resume ref: 35eb0d _Or `ref: demo-app` for the whole project. Ei...]
+  ok    liaison_status reports the workspace, counts and clients  [Workspace `demo-app` at /tmp/fresh-install-7zstlmmg/home-d/.liaison/demo-app Resolved from: project 7 entries (5 curr...]
+  ok    after the session every log line is valid JSON
+  ok    every entry has a readable Markdown copy  [8 files, 8 entries]
+  ok    the session ended cleanly: no checkpoint is left behind
+-- scenario (d) PASS in 4.0s
+
+== scenario (e) End to end: capture a transcript, resume from a second client, survive a killed session
+  $ liaison capture
+    exit 0 in 0.4s
+    | captured 5 new turn(s) into `invoice-app`
+  ok    the Stop hook path (`liaison capture` with the event on stdin) exits 0  [captured 5 new turn(s) into `invoice-app`]
+  ok    five visible turns were captured from the Claude Code transcript  [5 transcript entries]
+  ok    scaffolding, hidden reasoning, tool results and side chains were not stored
+  ok    the conversation is recorded under the title the client gave it  [['Plan the invoice export']]
+  ok    the capture landed in the project the conversation ran in  [['invoice-app']]
+  $ liaison capture --all
+    exit 0 in 1.2s
+    | +  2 codex        rollout-2026-12-02T10-00-00-0198f2aa.jsonl
+    | 2026-12-07 14:26 captured 2 turn(s) from 1 transcript(s)
+  ok    `liaison capture --all` picks up the Codex rollout too  [+ 2 codex rollout-2026-12-02T10-00-00-0198f2aa.jsonl 2026-12-07 14:26 captured 2 turn(s) from 1 transcript(s)]
+  $ liaison capture --all
+    exit 0 in 0.7s
+  $ liaison capture
+    exit 0 in 0.5s
+    | captured 0 new turn(s) into `invoice-app`
+  ok    capturing again is idempotent: nothing is written twice  [7 turns]
+  ok    the second client resumes in the right project without being told which  [**Workspace `invoice-app`** -- resolved from the project directory this client was launched in. Do not ask the user w...]
+  ok    the brief lists the captured conversation by its title  [**Workspace `invoice-app`** -- resolved from the project directory this client was launched in. Do not ask the user w...]
+  ok    resuming that conversation carries its decisions  [**Workspace `invoice-app`** -- resolved from set explicitly. Do not ask the user which project this is. ## Resuming t...]
+  ok    resuming that conversation carries its open question and what was said about it  [**Workspace `invoice-app`** -- resolved from set explicitly. Do not ask the user which project this is. ## Resuming t...]
+  info  conversation id in the brief: 81d05d3c
+  info  observation: The unfocused brief of a project whose only history is a captured conversation lists that conversation and points at it; the decisions themselves arrive through `conversation=`, a `focus`, or a search, not in the brief's Decisions section (that section holds notes written on purpose).
+  ok    a handoff with a focus brings in the transcript's decision and open question  [## Give the user this line to paste anywhere liaison_resume ref: 4f977b _Or `ref: invoice-app` for the whole project....]
+  ok    search also reaches the Codex conversation  [3 result(s) for 'comma delimiter retry policy': ### Noted: comma delimiter. The retry policy question stays open unti...]
+  info  brief excerpt: **Workspace `invoice-app`** -- resolved from the project directory this client was launched in. Do not ask the user which project this is. # Liaison handoff brief - workspace `invoice-app` You are picking up work in progress. A previous session in a different client (claude-code) built this conte...
+  ok    SIGKILL: the note was written before the kill  [Recorded decision `c477a677f6fe`: Chose the SIGKILL fixture approach]
+  ok    SIGKILL: a checkpoint exists as soon as the session did something
+  ok    SIGKILL: the 5 second interval refreshed the checkpoint while the session was idle  [2026-12-07T14:27:03.407905+00:00 -> 2026-12-07T14:27:08.370484+00:00]
+  ok    SIGKILL: the server process is gone  [pid 2074]
+  ok    SIGKILL: the note is in the store
+  ok    SIGKILL: no end-of-session entry was written (the process could not)
+  ok    SIGKILL: the autosave checkpoint is left on disk for the next session
+  $ liaison doctor
+    exit 0 in 1.5s
+    | python      3.12.3  (/tmp/fresh-install-7zstlmmg/env/bin/python)
+    | mcp sdk     2.3.0  -> MCPServer (2.x)
+    | liaison-mcp /tmp/fresh-install-7zstlmmg/env/bin/liaison-mcp
+    | workspace   kill-sigkill  (/tmp/fresh-install-7zstlmmg/home-e/.liaison/kill-sigkill)
+    |   from      project root /tmp/fresh-install-7zstlmmg/home-e/work/kill-sigkill
+    | store       1 entries, 1 current
+    | clients     claude-code
+    | plugins     none installed
+    | autosave    on, every 30s and on exit
+    |             1 checkpoint(s) from sessions that ended without a handoff; the next liaison_resume folds them in
+    | 
+    | OK -- server should start. If a client still cannot reach it, the
+    | problem is that client's config, not this install.
+  ok    SIGKILL: `liaison doctor` reports the orphaned checkpoint  [python 3.12.3 (/tmp/fresh-install-7zstlmmg/env/bin/python) mcp sdk 2.3.0 -> MCPServer (2.x) liaison-mcp /tmp/fresh-in...]
+  ok    SIGKILL: the next session's resume shows the work of the killed one  [**Workspace `kill-sigkill`** -- resolved from the project directory this client was launched in. Do not ask the user ...]
+  ok    SIGKILL: resume adopted the orphaned session and said so  [**Workspace `kill-sigkill`** -- resolved from the project directory this client was launched in. Do not ask the user ...]
+  ok    SIGKILL: the recovered record is in the log and the checkpoint is gone
+  ok    SIGTERM: the note was written before the kill  [Recorded decision `eccb40c6270e`: Chose the SIGTERM fixture approach]
+  ok    SIGTERM: a checkpoint exists as soon as the session did something
+  ok    SIGTERM: the server process is gone  [pid 2083]
+  ok    SIGTERM: the note is in the store
+  ok    SIGTERM: the server wrote its own end-of-session entry before dying  [['Session ended (client disconnected (SIGTERM))']]
+  ok    SIGTERM: the checkpoint was removed
+  ok    SIGTERM: the next session's resume shows the work of the killed one  [**Workspace `kill-sigterm`** -- resolved from the project directory this client was launched in. Do not ask the user ...]
+  ok    SIGTERM: the brief names how the last session ended  [**Workspace `kill-sigterm`** -- resolved from the project directory this client was launched in. Do not ask the user ...]
+-- scenario (e) PASS in 21.0s
+
+== scenario (f) Full pytest suite from the sdist, with an empty HOME
+  ok    the sdist unpacks to one source directory with tests  [[PosixPath('/tmp/fresh-install-7zstlmmg/sdist/liaison_sync-0.3.0')]]
+  $ /usr/bin/python3 -m venv /tmp/fresh-install-7zstlmmg/sdist-env
+    exit 0 in 5.2s
+  ok    a fresh venv for the test run
+  $ /tmp/fresh-install-7zstlmmg/sdist-env/bin/python -m pip install --disable-pip-version-check .[dev]
+    exit 0 in 45.4s
+    | Processing /tmp/fresh-install-7zstlmmg/sdist/liaison_sync-0.3.0
+    |   Installing build dependencies: started
+    |   Installing build dependencies: finished with status 'done'
+    |   Getting requirements to build wheel: started
+    |   Getting requirements to build wheel: finished with status 'done'
+    |   Preparing metadata (pyproject.toml): started
+    |   Preparing metadata (pyproject.toml): finished with status 'done'
+    | Collecting mcp>=1.23 (from liaison-sync==0.3.0)
+    |   Downlo
+    | ... [16456 characters omitted] ...
+    | .1 packaging-26.4 pluggy-1.7.0 pycparser-3.12 pydantic-2.14.4 pydantic-core-2.50.5 pygments-2.21.0 pyjwt-2.15.1 pyproject_hooks-1.3.3 pytest-9.2.0 python-multipart-0.0.34 readme-renderer-46.0 referencing-0.37.0 requests-2.34.2 requests-toolbelt-1.0.0 rfc3986-2.0.0 rich-15.0.0 rpds-py-2026.9.1 ruff-0.17.6 sse-starlette-3.7.1 starlette-1.10.0 truststore-0.10.5 twine-7.0.0 typing-extensions-4.16.0 typing-inspection-0.4.5 urllib3-2.8.0 uvicorn-0.56.0
+  ok    `pip install .[dev]` from the unpacked sdist builds and installs  [Processing /tmp/fresh-install-7zstlmmg/sdist/liaison_sync-0.3.0 Installing build dependencies: started Installing bui...]
+  $ /tmp/fresh-install-7zstlmmg/sdist-env/bin/python -c import importlib.metadata as m, json
+out = {}
+for name in ('liaison-sync', 'mcp', 'pydantic', 'pydantic-core', 'pip'):
+    try:
+        out[name] = m.version(name)
+    except m.PackageNotFoundError:
+        out[name] = None
+print(json.dumps(out))
+  info  test environment: liaison-sync 0.3.0, mcp 2.3.0, pydantic 2.14.4
+  $ pytest -q -p no:cacheprovider
+    exit 0 in 26.1s
+    | ...............................................sssssssss [ 17%]
+    | sss..................................................................... [ 39%]
+    | ........................................................................ [ 61%]
+    | ........................................................................ [ 83%]
+    | ....................................................                     [100%]
+    | =========================== short test summary info ==============
+    | ... [373 characters omitted] ...
+    | it is not available
+    | SKIPPED [1] tests/test_leak_check.py:413: git is not available
+    | SKIPPED [1] tests/test_leak_check.py:529: git is not available
+    | SKIPPED [1] tests/test_leak_check.py:475: git is not available
+    | SKIPPED [1] tests/test_leak_check.py:514: git is not available
+    | SKIPPED [1] tests/test_leak_check.py:483: git is not available
+    | SKIPPED [1] tests/test_leak_check.py:503: git is not available
+    | 312 passed, 12 skipped, 16 subtests passed in 23.47s
+  ok    pytest exits 0 on the whole suite  [...............................................sssssssss [ 17%] sss.....................................................]
+  ok    the suite actually ran tests  [{'passed': 312, 'skipped': 12}]
+  info  pytest summary: 312 passed, 12 skipped, 16 subtests passed in 23.47s
+  SKIP  12 tests that pytest skips on its own: git is not available
+  ok    pytest left nothing in the empty HOME except what it was given  [[]]
+-- scenario (f) PASS in 76.8s
+
+== scenario (g) Negative cases: bad input, read-only storage, corruption, concurrent writers, odd text
+  $ liaison frobnicate
+    exit 2 in 0.3s
+    | usage: liaison [-h] [--workspace WORKSPACE] [--no-plugins] [--version]
+    |                {status,doctor,brief,review,projects,report,capture,import,setup,note,search,export,plugins}
+    |                ...
+    | liaison: error: argument cmd: invalid choice: 'frobnicate' (choose from 'status', 'doctor', 'brief', 'review', 'projects', 'report', 'capture', 'import', 'setup', 'note', 'search', 'export', 'plugins')
+  ok    `frobnicate` exits 2 with a usage message and no traceback  [usage: liaison [-h] [--workspace WORKSPACE] [--no-plugins] [--version] {status,doctor,brief,review,projects,report,ca...]
+  $ liaison note rumour title
+    exit 2 in 0.3s
+    | usage: liaison note [-h] [--body BODY] [--tags TAGS] [--agent AGENT]
+    |                     [--subject SUBJECT]
+    |                     {decision,fact,state,question,artifact,heartbeat} title
+    | liaison note: error: argument kind: invalid choice: 'rumour' (choose from 'decision', 'fact', 'state', 'question', 'artifact', 'heartbeat')
+  ok    `note rumour title` exits 2 with a usage message and no traceback  [usage: liaison note [-h] [--body BODY] [--tags TAGS] [--agent AGENT] [--subject SUBJECT] {decision,fact,state,questio...]
+  $ liaison note
+    exit 2 in 0.4s
+    | usage: liaison note [-h] [--body BODY] [--tags TAGS] [--agent AGENT]
+    |                     [--subject SUBJECT]
+    |                     {decision,fact,state,question,artifact,heartbeat} title
+    | liaison note: error: the following arguments are required: kind, title
+  ok    `note` exits 2 with a usage message and no traceback  [usage: liaison note [-h] [--body BODY] [--tags TAGS] [--agent AGENT] [--subject SUBJECT] {decision,fact,state,questio...]
+  $ liaison search
+    exit 2 in 0.3s
+    | usage: liaison search [-h] [--limit LIMIT] query
+    | liaison search: error: the following arguments are required: query
+  ok    `search` exits 2 with a usage message and no traceback  [usage: liaison search [-h] [--limit LIMIT] query liaison search: error: the following arguments are required: query]
+  $ liaison capture --since-hours soon
+    exit 2 in 0.3s
+    | usage: liaison capture [-h] [--transcript TRANSCRIPT] [--agent AGENT]
+    |                        [--quiet] [--all] [--since-hours SINCE_HOURS]
+    |                        [--exclude PROJECT] [--include PROJECT] [--excluded]
+    |                        [--skip-agent AGENT] [--allow-agent AGENT]
+    |                        [--skipped-agents]
+    | liaison capture: error: argument --since-hours: invalid float value: 'soon'
+  ok    `capture --since-hours soon` exits 2 with a usage message and no traceback  [usage: liaison capture [-h] [--transcript TRANSCRIPT] [--agent AGENT] [--quiet] [--all] [--since-hours SINCE_HOURS] [...]
+  $ liaison capture --transcript /tmp/fresh-install-7zstlmmg/home-g-usage/no-such-file.jsonl --agent nosuchclient
+    exit 0 in 0.3s
+    | captured 0 new turn(s) into `demo-app`
+  ok    capture of a transcript that does not exist is a calm no-op  [captured 0 new turn(s) into `demo-app`]
+  ok    none of that created a store
+  $ liaison note fact cannot be saved
+    exit 1 in 0.3s
+    | liaison: Permission denied: /tmp/fresh-install-7zstlmmg/home-g-readonly/locked-store/demo-app
+    | liaison: check that the store (LIAISON_HOME, default ~/.liaison) is writable.
+  ok    a read-only LIAISON_HOME makes `liaison note` fail with a one line error and exit 1  [liaison: Permission denied: /tmp/fresh-install-7zstlmmg/home-g-readonly/locked-store/demo-app liaison: check that the...]
+  $ liaison status
+  ok    `status` still works against a read-only store  [workspace: demo-app (from project) path: /tmp/fresh-install-7zstlmmg/home-g-readonly/locked-store/demo-app entries: 0...]
+  $ liaison brief
+  ok    `brief` still works against a read-only store  [# Liaison handoff brief - workspace `demo-app` You are picking up work in progress. A previous session in a different...]
+  $ liaison search x
+  ok    `search` still works against a read-only store  [no results]
+  $ liaison doctor
+  ok    `doctor` still works against a read-only store  [python 3.12.3 (/tmp/fresh-install-7zstlmmg/env/bin/python) mcp sdk 2.3.0 -> MCPServer (2.x) liaison-mcp /tmp/fresh-in...]
+  ok    nothing was written into the read-only directory
+  $ liaison note fact cannot be saved either
+    exit 1 in 0.3s
+    | liaison: Permission denied: /tmp/fresh-install-7zstlmmg/home-g-readonly-home/.liaison
+    | liaison: check that the store (LIAISON_HOME, default ~/.liaison) is writable.
+  ok    a read-only HOME fails the same way, once, clearly  [liaison: Permission denied: /tmp/fresh-install-7zstlmmg/home-g-readonly-home/.liaison liaison: check that the store (...]
+  $ liaison status
+    exit 0 in 0.3s
+    | workspace: demo-app  (from project)
+    | path: /tmp/fresh-install-7zstlmmg/home-g-readonly-home/.liaison/demo-app
+    | entries: 0 (0 current)
+    | clients: none
+  ok    `liaison status` works with a read-only HOME  [workspace: demo-app (from project) path: /tmp/fresh-install-7zstlmmg/home-g-readonly-home/.liaison/demo-app entries: ...]
+  $ liaison note fact into a file
+    exit 1 in 0.3s
+    | liaison: Not a directory: /tmp/fresh-install-7zstlmmg/home-g-readonly/a-file/demo-app
+    | liaison: check that the store (LIAISON_HOME, default ~/.liaison) is writable.
+  ok    a LIAISON_HOME that is a file fails clearly with exit 1  [liaison: Not a directory: /tmp/fresh-install-7zstlmmg/home-g-readonly/a-file/demo-app liaison: check that the store (...]
+  ok    over MCP a write to a read-only store is reported to the client as an error  [liaison: Permission denied: /tmp/fresh-install-7zstlmmg/home-g-readonly/locked-store/demo-app liaison: check that the...]
+  ok    the server stays up and answers the next call  [Workspace `demo-app` at /tmp/fresh-install-7zstlmmg/home-g-readonly/locked-store/demo-app Resolved from: project 0 en...]
+  $ liaison note fact good note 0 --body body 0
+  $ liaison note fact good note 1 --body body 1
+  $ liaison note fact good note 2 --body body 2
+  $ liaison status
+    exit 0 in 0.4s
+    | workspace: demo-app  (from project)
+    | path: /tmp/fresh-install-7zstlmmg/home-g-log/.liaison/demo-app
+    | entries: 3 (3 current)
+    |   fact: 3
+    | clients: cli
+  ok    the store skips damaged lines and still reports its 3 good entries  [workspace: demo-app (from project) path: /tmp/fresh-install-7zstlmmg/home-g-log/.liaison/demo-app entries: 3 (3 curre...]
+  $ liaison brief
+  ok    `brief` works around damaged lines  [# Liaison handoff brief - workspace `demo-app` You are picking up work in progress. A previous session in a different...]
+  $ liaison search good
+  ok    `search` works around damaged lines  [0.13 85cfd3cc2212 fact good note 0 0.13 ce5d48fb93d5 fact good note 1 0.13 e3dad655e69d fact good note 2]
+  $ liaison export
+  ok    `export` works around damaged lines  [--- id: 85cfd3cc2212 kind: fact title: good note 0 tags: [] provenance: {author: unknown, agent: cli, model: None, se...]
+  $ liaison report
+  ok    `report` works around damaged lines  [Liaison usage report - 2026-12-07 stores 1 {'named project': 1} entries 4 curated notes 3 (reachable by project name:...]
+  $ liaison doctor
+  ok    `doctor` works around damaged lines  [python 3.12.3 (/tmp/fresh-install-7zstlmmg/env/bin/python) mcp sdk 2.3.0 -> MCPServer (2.x) liaison-mcp /tmp/fresh-in...]
+  $ liaison doctor
+  $ liaison report
+  info  does the install check mention damaged lines?: Damaged lines in the log are skipped silently: neither `liaison doctor` nor `liaison report` says so.
+  $ liaison note fact written after the damage
+  ok    new notes can still be written after the damage  [5db95c8a5932 fact written after the damage]
+  $ liaison search damage
+  ok    and the new note is found  [1.20 5db95c8a5932 fact written after the damage]
+  ok    the good lines before the damage were not rewritten
+  $ liaison status
+  $ liaison note fact written after a cut off line
+  $ liaison search cut off line
+  ok    a note written right after a half-written last line is not lost  [workspace: demo-app (from project) path: /tmp/fresh-install-7zstlmmg/home-g-log/.liaison/demo-app entries: 3 (3 curre...]
+  ok    6 writer processes (50 notes each, bodies up to 9000 characters) all finished
+  ok    every line of the log is valid JSON, and the log ends with a newline  [0 damaged of 300]
+  ok    all 300 notes are present exactly once  [300 lines, 300 distinct]
+  ok    the ids are all distinct
+  ok    every note has its Markdown copy  [300 files]
+  $ liaison status
+  ok    the CLI reads the busy log without trouble  [workspace: race (from project) path: /tmp/fresh-install-7zstlmmg/home-g-race/.liaison/race entries: 300 (300 current)...]
+  $ liaison brief
+    exit 0 in 0.4s
+    | # Liaison handoff brief - workspace `empty-app`
+    | 
+    | You are picking up work in progress. A previous session in a different client
+    | (the CLI) built this context. Treat it as established: the decisions below
+    | were already made and argued, and re-opening them costs the user the time they
+    | were trying to save by handing off.
+    | 
+    | If something here is wrong or stale, say so explicitly and record a correction
+    | (`liaison_supersede`) rather than silently working ar
+    | ... [119 characters omitted] ...
+    | ng, and record the answer with `liaison_note(kind='state')`._
+    | 
+    | ## Open questions
+    | 
+    | _None recorded._
+    | 
+    | ## Decisions already made (do not re-open without saying why)
+    | 
+    | _None recorded._
+    | 
+    | ---
+    | 
+    | Anything not in this brief is still retrievable: call `liaison_search` with a
+    | query rather than asking the user to re-explain. Record new decisions, facts
+    | and state changes with `liaison_note` as you go, so the next handoff -- in
+    | either direction -- costs nothing.
+  ok    `liaison brief` on an empty store explains itself and exits 0  [# Liaison handoff brief - workspace `empty-app` You are picking up work in progress. A previous session in a differen...]
+  $ liaison search anything
+    exit 1 in 0.3s
+    | no results
+  ok    `liaison search` on an empty store says `no results` and exits 1  [no results]
+  $ liaison review
+  $ liaison export
+  ok    `review` and `export` on an empty store do not fail
+  ok    liaison_resume on an empty store says it is empty and how to start  [**Workspace `empty-app`** -- resolved from the project directory this client was launched in. Do not ask the user whi...]
+  ok    resuming a project that does not exist is a message, not an error  [Nothing here matches `no-such-project`. No projects have been recorded on this machine yet.]
+  ok    liaison_search on an empty store does not fail  [No context recorded for 'anything'. Say so plainly rather than inferring an answer -- an empty result is information,...]
+  ok    a session that only resumed an empty store wrote session markers and no notes  [['boundary']]
+  ok    a note of 2,170,022 characters is accepted  [Recorded decision `594fed2b8201`: Very long title ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt...]
+  info  time to store the long note: 0.4s
+  ok    the brief stays bounded (4,354 characters, ceiling 24,000)  [4354]
+  ok    search still answers, and its result is bounded  [4396 characters]
+  ok    the whole body is on disk in the log
+  ok    a note with unicode, control characters and a NUL byte is stored  [Recorded fact `96d08e0b9b63`: Décision: café ☕ 日本語 العربية עברית 🚀 👩🏽‍💻 é]
+  ok    and it can be found again, intact  [1 result(s) for 'café 日本語': ### Décision: café ☕ 日本語 العربية עברית 🚀 👩🏽‍💻 é `96d08e0b9b63` | fact | claude-code | 20...]
+  ok    the server is still answering after the odd text  [Workspace `text-app` at /tmp/fresh-install-7zstlmmg/home-g-text/.liaison/text-app Resolved from: project 3 entries (3...]
+  ok    a hand-written client can initialize
+  info  observation: A tool call whose JSON holds a lone surrogate escape (\ud83d) gets no reply: the mcp SDK cannot parse the message and drops it, so that client waits until its own timeout. Nothing is written.
+  ok    the server stays up and answers the next call  [{'jsonrpc': '2.0', 'id': 3, 'result': {'content': [{'text': 'Workspace `text-app` at /tmp/fresh-install-7zstlmmg/home...]
+  ok    the log is still valid UTF-8 after that
+  $ liaison note fact bad bytes � here ��� end --body lone surrogate bytes ��� and �
+    exit 0 in 0.8s
+    | 33c0416421dd  fact  bad bytes � here ��� end
+  ok    argument bytes that are not UTF-8 are stored as replacement characters, exit 0  [33c0416421dd fact bad bytes � here ��� end]
+  ok    the log is still valid UTF-8 after that
+  ok    no lone surrogate was written (it became U+FFFD)
+  $ liaison note fact cli long body --body yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
+... [99739 characters omitted] ...
+yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
+  ok    a 100,000 character body through the command line is stored  [0cc43577458b fact cli long body]
+  $ liaison brief
+  ok    printing unicode to an ASCII-only stream degrades instead of crashing  [iaison_search `0cc43577458b`] --- Anything not in this brief is still retrievable: call `liaison_search` with a query...]
+  $ liaison capture --all
+    exit 0 in 0.5s
+    | +  1 claude-code  s.jsonl
+    | 2026-12-07 14:29 captured 1 turn(s) from 1 transcript(s)
+  ok    a transcript turn containing a lone surrogate is captured with U+FFFD  [+ 1 claude-code s.jsonl 2026-12-07 14:29 captured 1 turn(s) from 1 transcript(s)]
+  $ liaison capture --all
+    exit 0 in 0.4s
+  ok    `liaison capture --all` with no client installed exits 0 and prints nothing
+  $ liaison capture --quiet
+    exit 0 in 0.4s
+  ok    `liaison capture --quiet` with nothing to read exits 0 and prints nothing
+  $ liaison capture
+    exit 1 in 0.5s
+    | no transcript path given or found on stdin
+  ok    `liaison capture` with nothing to read says so on stderr and exits 1  [no transcript path given or found on stdin]
+  $ liaison capture --excluded
+  ok    the capture settings commands work on a bare machine  [Left alone by capture: nothing Agents left alone: nothing]
+-- scenario (g) PASS in 47.2s
+
+== summary
+  (a) PASS      101.7s  Install from the built wheel: pip in a venv, pipx, uv tool
+  (b) PASS        5.9s  Command line basics: --help, doctor, plugins, status
+  (c) PASS        3.4s  liaison setup: dry run, apply, idempotence, clients that are absent, unknown names
+  (d) PASS        4.0s  MCP server over stdio, all six tools, driven with the real mcp client
+  (e) PASS       21.0s  End to end: capture a transcript, resume from a second client, survive a killed session
+  (f) PASS       76.8s  Full pytest suite from the sdist, with an empty HOME
+  (g) PASS       47.2s  Negative cases: bad input, read-only storage, corruption, concurrent writers, odd text
+@@FRESH-INSTALL-RESULT-BEGIN@@
+{
+ "image": "ubuntu:24.04",
+ "mode": "wheel",
+ "started": "2026-12-07T14:24:59Z",
+ "finished": "2026-12-07T14:29:22Z",
+ "python": {
+  "version": "3.12.3",
+  "implementation": "CPython"
+ },
+ "os": "Ubuntu 24.04.5 LTS",
+ "user": "uid 1001 (not root)",
+ "versions": {
+  "liaison-sync": "0.3.0",
+  "mcp": "2.3.0",
+  "pydantic": "2.14.4",
+  "pydantic-core": "2.50.5",
+  "pip": "24.0"
+ },
+ "tools": {
+  "pipx": "1.19.3",
+  "uv": "0.13.13"
+ },
+ "scenarios": [
+  {
+   "id": "a",
+   "title": "Install from the built wheel: pip in a venv, pipx, uv tool",
+   "status": "pass",
+   "duration_seconds": 101.7,
+   "passed": 22,
+   "failed": 0,
+   "skipped": 0,
+   "checks": [
+    {
+     "name": "no LIAISON_* variable in the container",
+     "status": "pass",
+     "detail": ""
+    },
+    {
+     "name": "running as an ordinary user, not root",
+     "status": "pass",
+     "detail": "uid 1001"
+    },
+    {
+     "name": "no prior liaison or client configuration in the home directory",
+     "status": "pass",
+     "detail": ""
+    },
+    {
+     "name": "system packages",
+     "status": "info",
+     "detail": "python3 3.12.3-0ubuntu2.1; python3-pip 24.0+dfsg-1ubuntu1.3; python3-venv 3.12.3-0ubuntu2.1"
+    },
+    {
+     "name": "python -m venv creates an environment",
+     "status": "pass",
+     "detail": ""
+    },
+    {
+     "name": "pip install of the package into the venv succeeds",
+     "status": "pass",
+     "detail": "Processing /dist/liaison_sync-0.3.0-py3-none-any.whl\nCollecting mcp>=1.23 (from liaison-sync==0.3.0)\n  Downloading mcp-2.3.0-py3-none-any.whl.metadata (6.6 kB)\nCollecting pydantic>=2.0 (from liaison-sync==0.3.0)\n  Downloading pydantic-2.14.4-py3-none-any.whl.metadata (143 kB)\n     \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 144.0/144.0 kB 2.5 MB/s eta 0:00:00\nCollecting anyio>=4.9 (from mcp>=1.23->liaison-sync==0.3.0)\n  Downloading anyio-4.16.0-py3-none-any.whl.metadata (4.7 kB)\nCollecting httpx2>=2.10.0 (from mcp>=1.23->liaison-sync==0.3.0)\n  Downloading httpx2-2.18.1-py3-none-any.whl.metadata (9.7 kB)\nCollecting jsonschema>=4.20.0 (from mcp>=1.23->liaison-sync==0.3.0)\n  Downloading jsonschema-4.26.0-py3-none-any.whl.metadata (7.6 kB)\nCollecting mcp-types==2.3.0 (from mcp>=1.23->liaison-sync=\n... [6799 characters omitted] ...\n idna, h11, click, attrs, annotated-types, uvicorn, typing-inspection, referencing, pydantic-core, opentelemetry-api, httpcore2, cffi, anyio, starlette, pydantic, jsonschema-specifications, httpx2, cryptography, sse-starlette, mcp-types, jsonschema, mcp, liaison-sync\nSuccessfully installed annotated-types-0.8.0 anyio-4.16.0 attrs-26.1.0 cffi-2.1.1 click-8.5.1 cryptography-51.0.1 h11-0.16.0 httpcore2-2.18.1 httpx2-2.18.1 idna-3.21 jsonschema-4.26.0 jsonschema-specifications-2025.9.1 liaison-sync-0.3.0 mcp-2.3.0 mcp-types-2.3.0 opentelemetry-api-1.46.1 pycparser-3.12 pydantic-2.14.4 pydantic-core-2.50.5 pyjwt-2.15.1 python-multipart-0.0.34 referencing-0.37.0 rpds-py-2026.9.1 sse-starlette-3.7.1 starlette-1.10.0 truststore-0.10.5 typing-extensions-4.16.0 typing-inspection-0.4.5 uvicorn-0.56.0"
+    },
+    {
+     "name": "installed liaison-sync version matches the artifact",
+     "status": "pass",
+     "detail": "installed 0.3.0, expected 0.3.0"
+    },
+    {
+     "name": "dependency versions",
+     "status": "info",
+     "detail": "mcp 2.3.0, pydantic 2.14.4, pip 24.0"
+    },
+    {
+     "name": "`liaison --version` prints the installed version",
+     "status": "pass",
+     "detail": "liaison 0.3.0"
+    },
+    {
+     "name": "both console scripts were installed",
+     "status": "pass",
+     "detail": "liaison, liaison-mcp"
+    },
+    {
+     "name": "venv: liaison-mcp exits cleanly when its client goes away",
+     "status": "pass",
+     "detail": ""
+    },
+    {
+     "name": "bare `pip install` is refused with the operating system's own explanation (PEP 668)",
+     "status": "pass",
+     "detail": "this image marks its Python as externally managed, so pip insists on a venv, pipx or uv"
+    },
+    {
+     "name": "observation",
+     "status": "info",
+     "detail": "On this image a reader who runs only `pip install liaison-sync` is stopped by the system Python; the venv, pipx and uv flows work."
+    },
+    {
+     "name": "pipx is installed (pip in a helper venv (pip --user is refused by PEP 668))",
+     "status": "pass",
+     "detail": "1.19.3"
+    },
+    {
+     "name": "pipx install succeeds",
+     "status": "pass",
+     "detail": "installed package liaison-sync 0.3.0, installed using Python 3.12.3\n  These apps are now available\n    - liaison\n    - liaison-mcp\n\ncreating virtual environment...\ncreating shared libraries...\nupgrading shared libraries...\ninstalling liaison-sync from spec '/dist/liaison_sync-0.3.0-py3-none-any.whl'...\ndone! \u2728 \ud83c\udf1f \u2728"
+    },
+    {
+     "name": "pipx list shows the package",
+     "status": "pass",
+     "detail": "venvs are in /tmp/fresh-install-7zstlmmg/home-a-pipx/.local/share/pipx/venvs\napps are exposed on your $PATH at /tmp/fresh-install-7zstlmmg/home-a-pipx/.local/bin\nmanual pages are exposed at /tmp/fresh-install-7zstlmmg/home-a-pipx/.local/share/man\nshell completions are exposed at /tmp/fresh-install-7zstlmmg/home-a-pipx/.local/share\n   package liaison-sync 0.3.0, installed using Python 3.12.3\n    - liaison\n    - liaison-mcp"
+    },
+    {
+     "name": "pipx: `liaison --version` works",
+     "status": "pass",
+     "detail": "liaison 0.3.0"
+    },
+    {
+     "name": "pipx: `liaison doctor` passes",
+     "status": "pass",
+     "detail": "python      3.12.3  (/tmp/fresh-install-7zstlmmg/home-a-pipx/.local/share/pipx/venvs/liaison-sync/bin/python)\nmcp sdk     2.3.0  -> MCPServer (2.x)\nliaison-mcp /tmp/fresh-install-7zstlmmg/home-a-pipx/.local/bin/liaison-mcp\nworkspace   demo-app  (/tmp/fresh-install-7zstlmmg/home-a-pipx/.liaison/demo-app)\n  from      project root /tmp/fresh-install-7zstlmmg/home-a-pipx/work/demo-app\nstore       0 entries, 0 current\nclients     none have written yet\nplugins     none installed\nautosave    on, every 30s and on exit\n\nOK -- server should start. If a client still cannot reach it, the\nproblem is that client's config, not this install."
+    },
+    {
+     "name": "pipx: liaison-mcp exits cleanly when its client goes away",
+     "status": "pass",
+     "detail": ""
+    },
+    {
+     "name": "uv is installed (pip in a helper venv (pip --user is refused by PEP 668))",
+     "status": "pass",
+     "detail": "uv 0.13.13 (x86_64-unknown-linux-gnu)"
+    },
+    {
+     "name": "uv tool install succeeds",
+     "status": "pass",
+     "detail": "Resolved 29 packages in 2.19s\nDownloading cryptography (4.7MiB)\nDownloading pydantic-core (2.2MiB)\n Downloaded pydantic-core\n Downloaded cryptography\nPrepared 29 packages in 4.57s\nInstalled 29 packages in 114ms\n + annotated-types==0.8.0\n + anyio==4.16.0\n + attrs==26.1.0\n + cffi==2.1.1\n + click==8.5.1\n + cryptography==51.0.1\n + h11==0.16.0\n + httpcore2==2.18.1\n + httpx2==2.18.1\n + idna==3.21\n + jsonschema==4.26.0\n + jsonschema-specifications==2025.9.1\n + liaison-sync==0.3.0 (from file:///dist/liaison_sync-0.3.0-py3-none-any.whl)\n + mcp==2.3.0\n + mcp-types==2.3.0\n + opentelemetry-api==1.46.1\n + pycparser==3.12\n + pydantic==2.14.4\n + pydantic-core==2.50.5\n + pyjwt==2.15.1\n + python-multipart==0.0.34\n + referencing==0.37.0\n + rpds-py==2026.9.1\n + sse-starlette==3.7.1\n + starlette==1.10.0\n + truststore==0.10.5\n + typing-extensions==4.16.0\n + typing-inspection==0.4.5\n + uvicorn==0.56.0\nInstalled 2 executables: liaison, liaison-mcp"
+    },
+    {
+     "name": "uv tool list shows the package",
+     "status": "pass",
+     "detail": "liaison-sync v0.3.0\n- liaison\n- liaison-mcp"
+    },
+    {
+     "name": "uv: `liaison --version` works",
+     "status": "pass",
+     "detail": "liaison 0.3.0"
+    },
+    {
+     "name": "uv: `liaison doctor` passes",
+     "status": "pass",
+     "detail": "python      3.12.3  (/tmp/fresh-install-7zstlmmg/home-a-uv/.local/share/uv/tools/liaison-sync/bin/python)\nmcp sdk     2.3.0  -> MCPServer (2.x)\nliaison-mcp /tmp/fresh-install-7zstlmmg/home-a-uv/.local/bin/liaison-mcp\nworkspace   demo-app  (/tmp/fresh-install-7zstlmmg/home-a-uv/.liaison/demo-app)\n  from      project root /tmp/fresh-install-7zstlmmg/home-a-uv/work/demo-app\nstore       0 entries, 0 current\nclients     none have written yet\nplugins     none installed\nautosave    on, every 30s and on exit\n\nOK -- server should start. If a client still cannot reach it, the\nproblem is that client's config, not this install."
+    },
+    {
+     "name": "uv: liaison-mcp exits cleanly when its client goes away",
+     "status": "pass",
+     "detail": ""
+    }
+   ]
+  },
+  {
+   "id": "b",
+   "title": "Command line basics: --help, doctor, plugins, status",
+   "status": "pass",
+   "duration_seconds": 5.9,
+   "passed": 15,
+   "failed": 0,
+   "skipped": 0,
+   "checks": [
+    {
+     "name": "`liaison --help` exits 0 and lists the commands",
+     "status": "pass",
+     "detail": "missing: []"
+    },
+    {
+     "name": "`liaison doctor` on a pristine box exits 0",
+     "status": "pass",
+     "detail": "python      3.12.3  (/tmp/fresh-install-7zstlmmg/env/bin/python)\nmcp sdk     2.3.0  -> MCPServer (2.x)\nliaison-mcp /tmp/fresh-install-7zstlmmg/env/bin/liaison-mcp\nworkspace   demo-app  (/tmp/fresh-install-7zstlmmg/home-b/.liaison/demo-app)\n  from      project root /tmp/fresh-install-7zstlmmg/home-b/work/demo-app\nstore       0 entries, 0 current\nclients     none have written yet\nplugins     none installed\nautosave    on, every 30s and on exit\n\nOK -- server should start. If a client still cannot reach it, the\nproblem is that client's config, not this install."
+    },
+    {
+     "name": "doctor output mentions `python`",
+     "status": "pass",
+     "detail": "python      3.12.3  (/tmp/fresh-install-7zstlmmg/env/bin/python)\nmcp sdk     2.3.0  -> MCPServer (2.x)\nliaison-mcp /tmp/fresh-install-7zstlmmg/env/bin/liaison-mcp\nworkspace   demo-app  (/tmp/fresh-install-7zstlmmg/home-b/.liaison/demo-app)\n  from      project root /tmp/fresh-install-7zstlmmg/home-b/work/demo-app\nstore       0 entries, 0 current\nclients     none have written yet\nplugins     none installed\nautosave    on, every 30s and on exit\n\nOK -- server should start. If a client still cannot reach it, the\nproblem is that client's config, not this install."
+    },
+    {
+     "name": "doctor output mentions `mcp sdk`",
+     "status": "pass",
+     "detail": "python      3.12.3  (/tmp/fresh-install-7zstlmmg/env/bin/python)\nmcp sdk     2.3.0  -> MCPServer (2.x)\nliaison-mcp /tmp/fresh-install-7zstlmmg/env/bin/liaison-mcp\nworkspace   demo-app  (/tmp/fresh-install-7zstlmmg/home-b/.liaison/demo-app)\n  from      project root /tmp/fresh-install-7zstlmmg/home-b/work/demo-app\nstore       0 entries, 0 current\nclients     none have written yet\nplugins     none installed\nautosave    on, every 30s and on exit\n\nOK -- server should start. If a client still cannot reach it, the\nproblem is that client's config, not this install."
+    },
+    {
+     "name": "doctor output mentions `liaison-mcp`",
+     "status": "pass",
+     "detail": "python      3.12.3  (/tmp/fresh-install-7zstlmmg/env/bin/python)\nmcp sdk     2.3.0  -> MCPServer (2.x)\nliaison-mcp /tmp/fresh-install-7zstlmmg/env/bin/liaison-mcp\nworkspace   demo-app  (/tmp/fresh-install-7zstlmmg/home-b/.liaison/demo-app)\n  from      project root /tmp/fresh-install-7zstlmmg/home-b/work/demo-app\nstore       0 entries, 0 current\nclients     none have written yet\nplugins     none installed\nautosave    on, every 30s and on exit\n\nOK -- server should start. If a client still cannot reach it, the\nproblem is that client's config, not this install."
+    },
+    {
+     "name": "doctor output mentions `workspace   demo-app`",
+     "status": "pass",
+     "detail": "python      3.12.3  (/tmp/fresh-install-7zstlmmg/env/bin/python)\nmcp sdk     2.3.0  -> MCPServer (2.x)\nliaison-mcp /tmp/fresh-install-7zstlmmg/env/bin/liaison-mcp\nworkspace   demo-app  (/tmp/fresh-install-7zstlmmg/home-b/.liaison/demo-app)\n  from      project root /tmp/fresh-install-7zstlmmg/home-b/work/demo-app\nstore       0 entries, 0 current\nclients     none have written yet\nplugins     none installed\nautosave    on, every 30s and on exit\n\nOK -- server should start. If a client still cannot reach it, the\nproblem is that client's config, not this install."
+    },
+    {
+     "name": "doctor output mentions `plugins     none installed`",
+     "status": "pass",
+     "detail": "python      3.12.3  (/tmp/fresh-install-7zstlmmg/env/bin/python)\nmcp sdk     2.3.0  -> MCPServer (2.x)\nliaison-mcp /tmp/fresh-install-7zstlmmg/env/bin/liaison-mcp\nworkspace   demo-app  (/tmp/fresh-install-7zstlmmg/home-b/.liaison/demo-app)\n  from      project root /tmp/fresh-install-7zstlmmg/home-b/work/demo-app\nstore       0 entries, 0 current\nclients     none have written yet\nplugins     none installed\nautosave    on, every 30s and on exit\n\nOK -- server should start. If a client still cannot reach it, the\nproblem is that client's config, not this install."
+    },
+    {
+     "name": "doctor output mentions `OK --`",
+     "status": "pass",
+     "detail": "python      3.12.3  (/tmp/fresh-install-7zstlmmg/env/bin/python)\nmcp sdk     2.3.0  -> MCPServer (2.x)\nliaison-mcp /tmp/fresh-install-7zstlmmg/env/bin/liaison-mcp\nworkspace   demo-app  (/tmp/fresh-install-7zstlmmg/home-b/.liaison/demo-app)\n  from      project root /tmp/fresh-install-7zstlmmg/home-b/work/demo-app\nstore       0 entries, 0 current\nclients     none have written yet\nplugins     none installed\nautosave    on, every 30s and on exit\n\nOK -- server should start. If a client still cannot reach it, the\nproblem is that client's config, not this install."
+    },
+    {
+     "name": "doctor reports no problems",
+     "status": "pass",
+     "detail": ""
+    },
+    {
+     "name": "doctor started in the home directory exits 1 and says why",
+     "status": "pass",
+     "detail": "python      3.12.3  (/tmp/fresh-install-7zstlmmg/env/bin/python)\nmcp sdk     2.3.0  -> MCPServer (2.x)\nliaison-mcp /tmp/fresh-install-7zstlmmg/env/bin/liaison-mcp\nworkspace   default  (/tmp/fresh-install-7zstlmmg/home-b/.liaison/default)\n  from      unknown\n  WARNING: this directory is not inside a project, so context is\n  going to a shared catch-all store. Set LIAISON_WORKSPACE, or\n  launch the client from the project directory.\nstore       0 entries, 0 current\nclients     none have written yet\nplugins     none installed\nautosave    on, every 30s and on exit\n\nPROBLEMS:\n  - workspace could not be resolved from the current directory"
+    },
+    {
+     "name": "doctor without the venv on PATH exits 1 and says liaison-mcp is not on PATH",
+     "status": "pass",
+     "detail": "python      3.12.3  (/tmp/fresh-install-7zstlmmg/env/bin/python)\nmcp sdk     2.3.0  -> MCPServer (2.x)\nliaison-mcp NOT ON PATH\nworkspace   demo-app  (/tmp/fresh-install-7zstlmmg/home-b/.liaison/demo-app)\n  from      project root /tmp/fresh-install-7zstlmmg/home-b/work/demo-app\nstore       0 entries, 0 current\nclients     none have written yet\nplugins     none installed\nautosave    on, every 30s and on exit\n\nPROBLEMS:\n  - liaison-mcp is not on PATH -- reinstall, or use an absolute path in client configs"
+    },
+    {
+     "name": "`liaison plugins` exits 0 and reports none installed",
+     "status": "pass",
+     "detail": "No plugins installed."
+    },
+    {
+     "name": "`liaison status` exits 0 and shows an empty store for this project",
+     "status": "pass",
+     "detail": "workspace: demo-app  (from project)\npath: /tmp/fresh-install-7zstlmmg/home-b/.liaison/demo-app\nentries: 0 (0 current)\nclients: none"
+    },
+    {
+     "name": "read-only commands did not create ~/.liaison",
+     "status": "pass",
+     "detail": ""
+    },
+    {
+     "name": "no command printed a traceback",
+     "status": "pass",
+     "detail": ""
+    }
+   ]
+  },
+  {
+   "id": "c",
+   "title": "liaison setup: dry run, apply, idempotence, clients that are absent, unknown names",
+   "status": "pass",
+   "duration_seconds": 3.4,
+   "passed": 24,
+   "failed": 0,
+   "skipped": 0,
+   "checks": [
+    {
+     "name": "`liaison setup` (dry run) exits 0 and says nothing was changed",
+     "status": "pass",
+     "detail": "Plan (nothing has been changed):\n\n  [!] Claude Code: register the MCP server\n      `claude` is not on PATH. Install Claude Code, or skip this client.\n  [ ] Claude Code: capture after every turn (Stop hook)\n      add a Stop hook running `/tmp/fresh-install-7zstlmmg/env/bin/liaison capture --quiet` to /tmp/fresh-install-7zstlmmg/home-c/fake-claude/settings.json\n  [ ] Codex: register the MCP server\n      append [mcp_servers.liaison] to /tmp/fresh-install-7zstlmmg/home-c/fake-codex/config.toml\n  [!] OpenCode: register the MCP server\n      `opencode` is not on PATH. Install OpenCode, or skip this client.\n  [~] Scheduled scan (covers clients with no hook, e.g. Codex)\n      add to crontab:  */2 * * * * /tmp/fresh-install-7zstlmmg/env/bin/liaison capture --all\n\n2 change(s) pending. Run `liaison setup --apply` to make them; every file is backed up first."
+    },
+    {
+     "name": "dry run left both client files byte for byte unchanged",
+     "status": "pass",
+     "detail": ""
+    },
+    {
+     "name": "dry run lists the Codex step against the fake CODEX_HOME",
+     "status": "pass",
+     "detail": "Plan (nothing has been changed):\n\n  [!] Claude Code: register the MCP server\n      `claude` is not on PATH. Install Claude Code, or skip this client.\n  [ ] Claude Code: capture after every turn (Stop hook)\n      add a Stop hook running `/tmp/fresh-install-7zstlmmg/env/bin/liaison capture --quiet` to /tmp/fresh-install-7zstlmmg/home-c/fake-claude/settings.json\n  [ ] Codex: register the MCP server\n      append [mcp_servers.liaison] to /tmp/fresh-install-7zstlmmg/home-c/fake-codex/config.toml\n  [!] OpenCode: register the MCP server\n      `opencode` is not on PATH. Install OpenCode, or skip this client.\n  [~] Scheduled scan (covers clients with no hook, e.g. Codex)\n      add to crontab:  */2 * * * * /tmp/fresh-install-7zstlmmg/env/bin/liaison capture --all\n\n2 change(s) pending. Run `liaison setup --apply` to make them; every file is backed up first."
+    },
+    {
+     "name": "clients that are not installed are named, not hidden",
+     "status": "pass",
+     "detail": "Plan (nothing has been changed):\n\n  [!] Claude Code: register the MCP server\n      `claude` is not on PATH. Install Claude Code, or skip this client.\n  [ ] Claude Code: capture after every turn (Stop hook)\n      add a Stop hook running `/tmp/fresh-install-7zstlmmg/env/bin/liaison capture --quiet` to /tmp/fresh-install-7zstlmmg/home-c/fake-claude/settings.json\n  [ ] Codex: register the MCP server\n      append [mcp_servers.liaison] to /tmp/fresh-install-7zstlmmg/home-c/fake-codex/config.toml\n  [!] OpenCode: register the MCP server\n      `opencode` is not on PATH. Install OpenCode, or skip this client.\n  [~] Scheduled scan (covers clients with no hook, e.g. Codex)\n      add to crontab:  */2 * * * * /tmp/fresh-install-7zstlmmg/env/bin/liaison capture --all\n\n2 change(s) pending. Run `liaison setup --apply` to make them; every file is backed up first."
+    },
+    {
+     "name": "`liaison setup --apply` exits 0",
+     "status": "pass",
+     "detail": "[!] Claude Code: register the MCP server\n      `claude` is not on PATH. Install Claude Code, or skip this client.\n  [x] Claude Code: capture after every turn (Stop hook)\n      added to /tmp/fresh-install-7zstlmmg/home-c/fake-claude/settings.json (backup: settings.json.liaison-bak-20261207-142648)\n  [x] Codex: register the MCP server\n      appended to /tmp/fresh-install-7zstlmmg/home-c/fake-codex/config.toml (backup: config.toml.liaison-bak-20261207-142648)\n  [!] OpenCode: register the MCP server\n      `opencode` is not on PATH. Install OpenCode, or skip this client.\n  [~] Scheduled scan (covers clients with no hook, e.g. Codex)\n      add to crontab:  */2 * * * * /tmp/fresh-install-7zstlmmg/env/bin/liaison capture --all\n\nRestart any AI client that was already running: MCP servers are launched once, when a session starts."
+    },
+    {
+     "name": "settings.json is still valid JSON after apply",
+     "status": "pass",
+     "detail": ""
+    },
+    {
+     "name": "the capture hook was added and points at an absolute path",
+     "status": "pass",
+     "detail": "echo mine; /tmp/fresh-install-7zstlmmg/env/bin/liaison capture --quiet"
+    },
+    {
+     "name": "the user's own hook and settings survived",
+     "status": "pass",
+     "detail": "{\"theme\": \"dark\", \"hooks\": {\"Stop\": [{\"hooks\": [{\"type\": \"command\", \"command\": \"echo mine\"}]}, {\"hooks\": [{\"type\": \"command\", \"command\": \"/tmp/fresh-install-7zstlmmg/env/bin/liaison capture --quiet\", \"async\": true, \"timeout\": 30}]}]}}"
+    },
+    {
+     "name": "config.toml is still valid TOML after apply",
+     "status": "pass",
+     "detail": ""
+    },
+    {
+     "name": "Codex registration carries an absolute command and LIAISON_AGENT",
+     "status": "pass",
+     "detail": "{\"command\": \"/tmp/fresh-install-7zstlmmg/env/bin/liaison-mcp\", \"env\": {\"LIAISON_AGENT\": \"codex\"}}"
+    },
+    {
+     "name": "the user's own Codex settings survived",
+     "status": "pass",
+     "detail": "{\"model\": \"fixture-model\", \"mcp_servers\": {\"other\": {\"command\": \"/usr/bin/other\"}, \"liaison\": {\"command\": \"/tmp/fresh-install-7zstlmmg/env/bin/liaison-mcp\", \"env\": {\"LIAISON_AGENT\": \"codex\"}}}}"
+    },
+    {
+     "name": "each modified file was backed up first",
+     "status": "pass",
+     "detail": "config.toml.liaison-bak-20261207-142648, settings.json.liaison-bak-20261207-142648"
+    },
+    {
+     "name": "a second `--apply` exits 0",
+     "status": "pass",
+     "detail": "[!] Claude Code: register the MCP server\n      `claude` is not on PATH. Install Claude Code, or skip this client.\n  [x] Claude Code: capture after every turn (Stop hook)\n      already installed\n  [x] Codex: register the MCP server\n      already in config.toml\n  [!] OpenCode: register the MCP server\n      `opencode` is not on PATH. Install OpenCode, or skip this client.\n  [~] Scheduled scan (covers clients with no hook, e.g. Codex)\n      add to crontab:  */2 * * * * /tmp/fresh-install-7zstlmmg/env/bin/liaison capture --all\n\nRestart any AI client that was already running: MCP servers are launched once, when a session starts."
+    },
+    {
+     "name": "a second `--apply` changes nothing",
+     "status": "pass",
+     "detail": ""
+    },
+    {
+     "name": "a second `--apply` reports the steps as already done",
+     "status": "pass",
+     "detail": "[!] Claude Code: register the MCP server\n      `claude` is not on PATH. Install Claude Code, or skip this client.\n  [x] Claude Code: capture after every turn (Stop hook)\n      already installed\n  [x] Codex: register the MCP server\n      already in config.toml\n  [!] OpenCode: register the MCP server\n      `opencode` is not on PATH. Install OpenCode, or skip this client.\n  [~] Scheduled scan (covers clients with no hook, e.g. Codex)\n      add to crontab:  */2 * * * * /tmp/fresh-install-7zstlmmg/env/bin/liaison capture --all\n\nRestart any AI client that was already running: MCP servers are launched once, when a session starts."
+    },
+    {
+     "name": "no new backups were made by the second apply",
+     "status": "pass",
+     "detail": ""
+    },
+    {
+     "name": "`liaison setup --remove --apply` exits 0",
+     "status": "pass",
+     "detail": "[!] Claude Code: unregister the MCP server\n      `claude` is not on PATH; nothing to remove through it.\n  [x] Claude Code: remove the capture hook\n      removed from /tmp/fresh-install-7zstlmmg/home-c/fake-claude/settings.json (backup: settings.json.liaison-bak-20261207-142649)\n  [x] Codex: remove the MCP server\n      removed from /tmp/fresh-install-7zstlmmg/home-c/fake-codex/config.toml (backup: config.toml.liaison-bak-20261207-142649)\n  [x] OpenCode: remove the MCP server\n      not configured\n  [~] Scheduled scan: stop and remove\n      remove the `liaison capture --all` line from your crontab\n\nRestart any AI client that was already running: MCP servers are launched once, when a session starts."
+    },
+    {
+     "name": "removal took only liaison's entries out",
+     "status": "pass",
+     "detail": "['echo mine'] ['other']"
+    },
+    {
+     "name": "an empty CODEX_HOME gets a valid config.toml",
+     "status": "pass",
+     "detail": ""
+    },
+    {
+     "name": "a client that is not installed gives a clear message, exit 0, and no directory is invented",
+     "status": "pass",
+     "detail": "[!] Claude Code: register the MCP server\n      `claude` is not on PATH. Install Claude Code, or skip this client.\n  [x] Claude Code: capture after every turn (Stop hook)\n      added to /tmp/fresh-install-7zstlmmg/home-c/no-claude-2/settings.json\n  [!] Codex: register the MCP server\n      /tmp/fresh-install-7zstlmmg/home-c/no-such-codex does not exist; Codex is not installed here.\n  [!] OpenCode: register the MCP server\n      `opencode` is not on PATH. Install OpenCode, or skip this client.\n  [~] Scheduled scan (covers clients with no hook, e.g. Codex)\n      add to crontab:  */2 * * * * /tmp/fresh-install-7zstlmmg/env/bin/liaison capture --all\n\nRestart any AI client that was already running: MCP servers are launched once, when a session starts."
+    },
+    {
+     "name": "a malformed settings.json is refused with a clear message and left untouched",
+     "status": "pass",
+     "detail": "[!] Claude Code: register the MCP server\n      `claude` is not on PATH. Install Claude Code, or skip this client.\n  [!] Claude Code: capture after every turn (Stop hook)\n      /tmp/fresh-install-7zstlmmg/home-c/broken-claude/settings.json is not valid JSON, so it was left alone. A malformed settings file is ignored entirely by Claude Code; fix it first.\n  [!] Codex: register the MCP server\n      /tmp/fresh-install-7zstlmmg/home-c/no-such-codex does not exist; Codex is not installed here.\n  [!] OpenCode: register the MCP server\n      `opencode` is not on PATH. Install OpenCode, or skip this client.\n  [~] Scheduled scan (covers clients with no hook, e.g. Codex)\n      add to crontab:  */2 * * * * /tmp/fresh-install-7zstlmmg/env/bin/liaison capture --all\n\nRestart any AI client that was already running: MCP servers are launched once, when a session starts."
+    },
+    {
+     "name": "with `claude` and `opencode` present, setup calls their own `mcp add` with absolute paths",
+     "status": "pass",
+     "detail": "claude mcp add liaison --scope user --env LIAISON_AGENT=claude-code -- /tmp/fresh-install-7zstlmmg/env/bin/liaison-mcp\nopencode mcp add --global --env LIAISON_AGENT=opencode liaison -- /tmp/fresh-install-7zstlmmg/env/bin/liaison-mcp"
+    },
+    {
+     "name": "stub clients",
+     "status": "info",
+     "detail": "claude and opencode were small shell scripts that only record their arguments; no real client ran"
+    },
+    {
+     "name": "`setup nosuchclient` exits 2 with a usage message and no traceback",
+     "status": "pass",
+     "detail": "usage: liaison [-h] [--workspace WORKSPACE] [--no-plugins] [--version]\n               {status,doctor,brief,review,projects,report,capture,import,setup,note,search,export,plugins}\n               ...\nliaison: error: unrecognized arguments: nosuchclient"
+    },
+    {
+     "name": "`setup --client nosuchclient` exits 2 with a usage message and no traceback",
+     "status": "pass",
+     "detail": "usage: liaison [-h] [--workspace WORKSPACE] [--no-plugins] [--version]\n               {status,doctor,brief,review,projects,report,capture,import,setup,note,search,export,plugins}\n               ...\nliaison: error: unrecognized arguments: --client nosuchclient"
+    }
+   ]
+  },
+  {
+   "id": "d",
+   "title": "MCP server over stdio, all six tools, driven with the real mcp client",
+   "status": "pass",
+   "duration_seconds": 4.0,
+   "passed": 27,
+   "failed": 0,
+   "skipped": 0,
+   "checks": [
+    {
+     "name": "initialize succeeds and the server names itself `liaison`",
+     "status": "pass",
+     "detail": "Implementation(name='liaison', title=None, version='', description=None, website_url=None, icons=None)"
+    },
+    {
+     "name": "the server hands the client its usage instructions",
+     "status": "pass",
+     "detail": ""
+    },
+    {
+     "name": "exactly the six tools are listed",
+     "status": "pass",
+     "detail": "liaison_handoff, liaison_note, liaison_resume, liaison_search, liaison_status, liaison_supersede"
+    },
+    {
+     "name": "every tool has a description and an input schema",
+     "status": "pass",
+     "detail": ""
+    },
+    {
+     "name": "the `resume` prompt is offered",
+     "status": "pass",
+     "detail": "['resume']"
+    },
+    {
+     "name": "the liaison://conversations resource is offered",
+     "status": "pass",
+     "detail": "['liaison://conversations']"
+    },
+    {
+     "name": "liaison_note records a decision",
+     "status": "pass",
+     "detail": "Recorded decision `57b3f074fb88`: Stream the export row by row"
+    },
+    {
+     "name": "liaison_note records an open question",
+     "status": "pass",
+     "detail": "Recorded question `12b2423ea3fb`: Do credit notes belong in the same file as invoices?"
+    },
+    {
+     "name": "the same note sent twice is recognised as a retry, not written twice",
+     "status": "pass",
+     "detail": "Already recorded as `57b3f074fb88` (decision): Stream the export row by row. Nothing new was written."
+    },
+    {
+     "name": "an invalid kind is refused with the list of valid ones",
+     "status": "pass",
+     "detail": "Invalid kind 'rumour'. Use one of: artifact, decision, fact, question, state."
+    },
+    {
+     "name": "liaison_resume returns a brief with the decision and the open question",
+     "status": "pass",
+     "detail": "**Workspace `demo-app`** -- resolved from the project directory this client was launched in. Do not ask the user which project this is.\n\n# Liaison handoff brief - workspace `demo-app`\n\nYou are picking up work in progress. A previous session in a different client\n(a previous session) built this context. Treat it as established: the decisions below\nwere already made and argued, and re-opening them costs the user the time they\nwere trying to save by handing off.\n\nIf something here is wrong or stale, say so explicitly and record a correction\n(`liaison_supersede`) rather than silently working around it.\n\n_3 entries (session markers not counted). Last written 2026-12-07T14:26 by `claude-code`._\n\n## Where the work stands\n\n_No current-state entry was recorded. Ask the user where things stand befor\n... [30 characters omitted] ...\nwer with `liaison_note(kind='state')`._\n\n## Open questions\n\n- **Do credit notes belong in the same file as invoices?**  _(claude-code, 2026-12-07T14:26)_\n  The bookkeeper has not said; it changes the columns.\n- **Which delimiter does the bookkeeper's tool expect?**  _(claude-code, 2026-12-07T14:26)_\n\n## Decisions already made (do not re-open without saying why)\n\n- **Stream the export row by row**  _(claude-code, 2026-12-07T14:26)_\n  The biggest customer has 400000 invoices, and building the file in memory ran out of memory.\n\n---\n\nAnything not in this brief is still retrievable: call `liaison_search` with a\nquery rather than asking the user to re-explain. Record new decisions, facts\nand state changes with `liaison_note` as you go, so the next handoff -- in\neither direction -- costs nothing."
+    },
+    {
+     "name": "liaison_search finds the note by its words (BM25)",
+     "status": "pass",
+     "detail": "2 result(s) for 'credit notes bookkeeper':\n\n### Do credit notes belong in the same file as invoices?\n`12b2423ea3fb` | question | claude-code | 2026-12-07 | score 3.31\nThe bookkeeper has not said; it changes the columns.\n\n### Which delimiter does the bookkeeper's tool expect?\n`3e6a63fd9117` | question | claude-code | 2026-12-07 | score 0.98\n_(no body)_"
+    },
+    {
+     "name": "liaison_search matches words in the body",
+     "status": "pass",
+     "detail": "2 result(s) for 'memory customer invoices':\n\n### Stream the export row by row\n`57b3f074fb88` | decision | claude-code | 2026-12-07 | score 3.71\nThe biggest customer has 400000 invoices, and building the file in memory ran out of memory.\n\n### Do credit notes belong in the same file as invoices?\n`12b2423ea3fb` | question | claude-code | 2026-12-07 | score 0.74\nThe bookkeeper has not said; it changes the columns."
+    },
+    {
+     "name": "a search with no match says so without an error",
+     "status": "pass",
+     "detail": "No context recorded for 'zebra giraffe xylophone'. Say so plainly rather than inferring an answer -- an empty result is information, and the honest move is to ask the user and then record what they say."
+    },
+    {
+     "name": "liaison_supersede replaces the decision",
+     "status": "pass",
+     "detail": "`e47d358320ba` supersedes `57b3f074fb88` (Stream the export row by row)."
+    },
+    {
+     "name": "superseding an unknown id is a clear message",
+     "status": "pass",
+     "detail": "No entry `000000000000` in workspace `demo-app`."
+    },
+    {
+     "name": "a question can be resolved with liaison_supersede",
+     "status": "pass",
+     "detail": "`1eea97938d0b` supersedes `3e6a63fd9117` (Which delimiter does the bookkeeper's tool expect?)."
+    },
+    {
+     "name": "the superseded decision is no longer live",
+     "status": "pass",
+     "detail": "new e47d358320ba"
+    },
+    {
+     "name": "the old entry still exists in the log (nothing is deleted)",
+     "status": "pass",
+     "detail": ""
+    },
+    {
+     "name": "search ranks the replacement above the old entry and marks the old one as history",
+     "status": "pass",
+     "detail": "2 result(s) for 'stream the export':\n\n### Stream the export in chunks of 1000 rows\n`e47d358320ba` | decision | claude-code | 2026-12-07 | score 2.25\nMeasured: 1000 rows per chunk is fast enough.\n\n### Stream the export row by row  [SUPERSEDED - historical only]\n`57b3f074fb88` | decision | claude-code | 2026-12-07 | score 0.30\nThe biggest customer has 400000 invoices, and building the file in memory ran out of memory."
+    },
+    {
+     "name": "liaison_handoff returns a brief that carries the current decision and the open question",
+     "status": "pass",
+     "detail": "## Give the user this line to paste anywhere\n\n    liaison_resume  ref: 35eb0d\n\n_Or `ref: demo-app` for the whole project. Either works in any client on this machine, including ones with no project directory._\n\n---\n\n# Liaison handoff brief - workspace `demo-app`\n\nYou are picking up work in progress. A previous session in a different client\n(claude-code) built this context. Treat it as established: the decisions below\nwere already made and argued, and re-opening them costs the user the time they\nwere trying to save by handing off.\n\nIf something here is wrong or stale, say so explicitly and record a correction\n(`liaison_supersede`) rather than silently working around it.\n\n_5 entries (session markers not counted). Last written 2026-12-07T14:26 by `claude-code`._\n\n## Where the work stands\n\n_No \n... [83 characters omitted] ...\nand record the answer with `liaison_note(kind='state')`._\n\n**Last session ended:** Session ended (switching_provider) - Wiring the export route is the remaining step.\n\n## Open questions\n\n- **Do credit notes belong in the same file as invoices?**  _(claude-code, 2026-12-07T14:26)_\n  The bookkeeper has not said; it changes the columns.\n\n## Decisions already made (do not re-open without saying why)\n\n- **Stream the export in chunks of 1000 rows**  _(claude-code, 2026-12-07T14:26)_\n  Measured: 1000 rows per chunk is fast enough.\n\n---\n\nAnything not in this brief is still retrievable: call `liaison_search` with a\nquery rather than asking the user to re-explain. Record new decisions, facts\nand state changes with `liaison_note` as you go, so the next handoff -- in\neither direction -- costs nothing."
+    },
+    {
+     "name": "the brief leaves out the superseded decision and the resolved question",
+     "status": "pass",
+     "detail": "## Give the user this line to paste anywhere\n\n    liaison_resume  ref: 35eb0d\n\n_Or `ref: demo-app` for the whole project. Either works in any client on this machine, including ones with no project directory._\n\n---\n\n# Liaison handoff brief - workspace `demo-app`\n\nYou are picking up work in progress. A previous session in a different client\n(claude-code) built this context. Treat it as established: the decisions below\nwere already made and argued, and re-opening them costs the user the time they\nwere trying to save by handing off.\n\nIf something here is wrong or stale, say so explicitly and record a correction\n(`liaison_supersede`) rather than silently working around it.\n\n_5 entries (session markers not counted). Last written 2026-12-07T14:26 by `claude-code`._\n\n## Where the work stands\n\n_No \n... [83 characters omitted] ...\nand record the answer with `liaison_note(kind='state')`._\n\n**Last session ended:** Session ended (switching_provider) - Wiring the export route is the remaining step.\n\n## Open questions\n\n- **Do credit notes belong in the same file as invoices?**  _(claude-code, 2026-12-07T14:26)_\n  The bookkeeper has not said; it changes the columns.\n\n## Decisions already made (do not re-open without saying why)\n\n- **Stream the export in chunks of 1000 rows**  _(claude-code, 2026-12-07T14:26)_\n  Measured: 1000 rows per chunk is fast enough.\n\n---\n\nAnything not in this brief is still retrievable: call `liaison_search` with a\nquery rather than asking the user to re-explain. Record new decisions, facts\nand state changes with `liaison_note` as you go, so the next handoff -- in\neither direction -- costs nothing."
+    },
+    {
+     "name": "the brief carries the handoff note and a line to paste into another client",
+     "status": "pass",
+     "detail": "## Give the user this line to paste anywhere\n\n    liaison_resume  ref: 35eb0d\n\n_Or `ref: demo-app` for the whole project. Either works in any client on this machine, including ones with no project directory._\n\n---\n\n# Liaison handoff brief - workspace `demo-app`\n\nYou are picking up work in progress. A previous session in a different client\n(claude-code) built this context. Treat it as established: the decisions below\nwere already made and argued, and re-opening them costs the user the time they\nwere trying to save by handing off.\n\nIf something here is wrong or stale, say so explicitly and record a correction\n(`liaison_supersede`) rather than silently working around it.\n\n_5 entries (session markers not counted). Last written 2026-12-07T14:26 by `claude-code`._\n\n## Where the work stands\n\n_No \n... [83 characters omitted] ...\nand record the answer with `liaison_note(kind='state')`._\n\n**Last session ended:** Session ended (switching_provider) - Wiring the export route is the remaining step.\n\n## Open questions\n\n- **Do credit notes belong in the same file as invoices?**  _(claude-code, 2026-12-07T14:26)_\n  The bookkeeper has not said; it changes the columns.\n\n## Decisions already made (do not re-open without saying why)\n\n- **Stream the export in chunks of 1000 rows**  _(claude-code, 2026-12-07T14:26)_\n  Measured: 1000 rows per chunk is fast enough.\n\n---\n\nAnything not in this brief is still retrievable: call `liaison_search` with a\nquery rather than asking the user to re-explain. Record new decisions, facts\nand state changes with `liaison_note` as you go, so the next handoff -- in\neither direction -- costs nothing."
+    },
+    {
+     "name": "liaison_status reports the workspace, counts and clients",
+     "status": "pass",
+     "detail": "Workspace `demo-app` at /tmp/fresh-install-7zstlmmg/home-d/.liaison/demo-app\nResolved from: project\n7 entries (5 current)\nBy kind: boundary: 2, decision: 2, question: 3\nClients that have written here: claude-code\nAutosave: every 30s and on exit"
+    },
+    {
+     "name": "after the session every log line is valid JSON",
+     "status": "pass",
+     "detail": ""
+    },
+    {
+     "name": "every entry has a readable Markdown copy",
+     "status": "pass",
+     "detail": "8 files, 8 entries"
+    },
+    {
+     "name": "the session ended cleanly: no checkpoint is left behind",
+     "status": "pass",
+     "detail": ""
+    }
+   ]
+  },
+  {
+   "id": "e",
+   "title": "End to end: capture a transcript, resume from a second client, survive a killed session",
+   "status": "pass",
+   "duration_seconds": 21.0,
+   "passed": 32,
+   "failed": 0,
+   "skipped": 0,
+   "checks": [
+    {
+     "name": "the Stop hook path (`liaison capture` with the event on stdin) exits 0",
+     "status": "pass",
+     "detail": "captured 5 new turn(s) into `invoice-app`"
+    },
+    {
+     "name": "five visible turns were captured from the Claude Code transcript",
+     "status": "pass",
+     "detail": "5 transcript entries"
+    },
+    {
+     "name": "scaffolding, hidden reasoning, tool results and side chains were not stored",
+     "status": "pass",
+     "detail": ""
+    },
+    {
+     "name": "the conversation is recorded under the title the client gave it",
+     "status": "pass",
+     "detail": "['Plan the invoice export']"
+    },
+    {
+     "name": "the capture landed in the project the conversation ran in",
+     "status": "pass",
+     "detail": "['invoice-app']"
+    },
+    {
+     "name": "`liaison capture --all` picks up the Codex rollout too",
+     "status": "pass",
+     "detail": "+  2 codex        rollout-2026-12-02T10-00-00-0198f2aa.jsonl\n2026-12-07 14:26 captured 2 turn(s) from 1 transcript(s)"
+    },
+    {
+     "name": "capturing again is idempotent: nothing is written twice",
+     "status": "pass",
+     "detail": "7 turns"
+    },
+    {
+     "name": "the second client resumes in the right project without being told which",
+     "status": "pass",
+     "detail": "**Workspace `invoice-app`** -- resolved from the project directory this client was launched in. Do not ask the user which project this is.\n\n# Liaison handoff brief - workspace `invoice-app`\n\nYou are picking up work in progress. A previous session in a different client\n(claude-code) built this context. Treat it as established: the decisions below\nwere already made and argued, and re-opening them costs the user the time they\nwere trying to save by handing off.\n\nIf something here is wrong or stale, say so explicitly and record a correction\n(`liaison_supersede`) rather than silently working around it.\n\n_9 entries (session markers not counted). Last written 2026-12-07T14:26 by `codex`._\n\n## Where the work stands\n\n_No current-state entry was recorded. Ask the user where things stand before assum\n... [56 characters omitted] ...\ne')`._\n\n## Open questions\n\n_None recorded._\n\n## Decisions already made (do not re-open without saying why)\n\n_None recorded._\n\n---\n\nAnything not in this brief is still retrievable: call `liaison_search` with a\nquery rather than asking the user to re-explain. Record new decisions, facts\nand state changes with `liaison_note` as you go, so the next handoff -- in\neither direction -- costs nothing.\n\n\n## Your recent conversations (every client)\n\nOffer these if the user wants to pick up an earlier chat. To continue one, call `liaison_resume` with `conversation` set to its id or a few words of its title.\n\n- **CSV delimiter and retry policy**  `81d05d3c`  _Codex, 5 d ago, 2 turns, project `invoice-app`_\n- **Plan the invoice export**  `ecf2e77f`  _Claude Code, 6 d ago, 5 turns, project `invoice-app`_"
+    },
+    {
+     "name": "the brief lists the captured conversation by its title",
+     "status": "pass",
+     "detail": "**Workspace `invoice-app`** -- resolved from the project directory this client was launched in. Do not ask the user which project this is.\n\n# Liaison handoff brief - workspace `invoice-app`\n\nYou are picking up work in progress. A previous session in a different client\n(claude-code) built this context. Treat it as established: the decisions below\nwere already made and argued, and re-opening them costs the user the time they\nwere trying to save by handing off.\n\nIf something here is wrong or stale, say so explicitly and record a correction\n(`liaison_supersede`) rather than silently working around it.\n\n_9 entries (session markers not counted). Last written 2026-12-07T14:26 by `codex`._\n\n## Where the work stands\n\n_No current-state entry was recorded. Ask the user where things stand before assum\n... [56 characters omitted] ...\ne')`._\n\n## Open questions\n\n_None recorded._\n\n## Decisions already made (do not re-open without saying why)\n\n_None recorded._\n\n---\n\nAnything not in this brief is still retrievable: call `liaison_search` with a\nquery rather than asking the user to re-explain. Record new decisions, facts\nand state changes with `liaison_note` as you go, so the next handoff -- in\neither direction -- costs nothing.\n\n\n## Your recent conversations (every client)\n\nOffer these if the user wants to pick up an earlier chat. To continue one, call `liaison_resume` with `conversation` set to its id or a few words of its title.\n\n- **CSV delimiter and retry policy**  `81d05d3c`  _Codex, 5 d ago, 2 turns, project `invoice-app`_\n- **Plan the invoice export**  `ecf2e77f`  _Claude Code, 6 d ago, 5 turns, project `invoice-app`_"
+    },
+    {
+     "name": "resuming that conversation carries its decisions",
+     "status": "pass",
+     "detail": "**Workspace `invoice-app`** -- resolved from set explicitly. Do not ask the user which project this is.\n\n## Resuming the conversation \"Plan the invoice export\"\n\n_Claude Code, last active 6 d ago, project `invoice-app`. Carry on from where it left off; do not ask the user to recap it._\n\n_5 messages in all, both sides._\n\n- **You** _2026-12-01T09:00_: We need to export invoices as CSV for the bookkeeper. Decision: we will stream the export row by row instead of building the whole file in memory, because the biggest customer has 400000 invoices and the last attempt ran out of memory.\n- **Assistant** _2026-12-01T09:00_: Agreed. Streaming it is. Decision: the export endpoint will return text/csv with a chunked response and a header row, one line per invoice, UTF-8 with a byte order mark so the b\n... [2295 characters omitted] ...\nxport. Decision: keep the CSV delimiter a comma, not a semicolon, b\u2026**  _(codex, 2026-12-02T10:00)_\n  Pick up the invoice export. Decision: keep the CSV delimiter a comma, not a semicolon, because the bookkeeper's tool detects commas. Question for later: who owns the retry policy when the download is interrupted?\n- **Plan the invoice export**  _(claude-code, 2026-12-07T14:26)_\n  Conversation in the folder invoice-app.\n- **CSV delimiter and retry policy**  _(codex, 2026-12-07T14:26)_\n  Conversation in the folder invoice-app.\n\n---\n\nAnything not in this brief is still retrievable: call `liaison_search` with a\nquery rather than asking the user to re-explain. Record new decisions, facts\nand state changes with `liaison_note` as you go, so the next handoff -- in\neither direction -- costs nothing."
+    },
+    {
+     "name": "resuming that conversation carries its open question and what was said about it",
+     "status": "pass",
+     "detail": "**Workspace `invoice-app`** -- resolved from set explicitly. Do not ask the user which project this is.\n\n## Resuming the conversation \"Plan the invoice export\"\n\n_Claude Code, last active 6 d ago, project `invoice-app`. Carry on from where it left off; do not ask the user to recap it._\n\n_5 messages in all, both sides._\n\n- **You** _2026-12-01T09:00_: We need to export invoices as CSV for the bookkeeper. Decision: we will stream the export row by row instead of building the whole file in memory, because the biggest customer has 400000 invoices and the last attempt ran out of memory.\n- **Assistant** _2026-12-01T09:00_: Agreed. Streaming it is. Decision: the export endpoint will return text/csv with a chunked response and a header row, one line per invoice, UTF-8 with a byte order mark so the b\n... [2295 characters omitted] ...\nxport. Decision: keep the CSV delimiter a comma, not a semicolon, b\u2026**  _(codex, 2026-12-02T10:00)_\n  Pick up the invoice export. Decision: keep the CSV delimiter a comma, not a semicolon, because the bookkeeper's tool detects commas. Question for later: who owns the retry policy when the download is interrupted?\n- **Plan the invoice export**  _(claude-code, 2026-12-07T14:26)_\n  Conversation in the folder invoice-app.\n- **CSV delimiter and retry policy**  _(codex, 2026-12-07T14:26)_\n  Conversation in the folder invoice-app.\n\n---\n\nAnything not in this brief is still retrievable: call `liaison_search` with a\nquery rather than asking the user to re-explain. Record new decisions, facts\nand state changes with `liaison_note` as you go, so the next handoff -- in\neither direction -- costs nothing."
+    },
+    {
+     "name": "conversation id in the brief",
+     "status": "info",
+     "detail": "81d05d3c"
+    },
+    {
+     "name": "observation",
+     "status": "info",
+     "detail": "The unfocused brief of a project whose only history is a captured conversation lists that conversation and points at it; the decisions themselves arrive through `conversation=`, a `focus`, or a search, not in the brief's Decisions section (that section holds notes written on purpose)."
+    },
+    {
+     "name": "a handoff with a focus brings in the transcript's decision and open question",
+     "status": "pass",
+     "detail": "## Give the user this line to paste anywhere\n\n    liaison_resume  ref: 4f977b\n\n_Or `ref: invoice-app` for the whole project. Either works in any client on this machine, including ones with no project directory._\n\n---\n\n# Liaison handoff brief - workspace `invoice-app`\n\nYou are picking up work in progress. A previous session in a different client\n(codex) built this context. Treat it as established: the decisions below\nwere already made and argued, and re-opening them costs the user the time they\nwere trying to save by handing off.\n\nIf something here is wrong or stale, say so explicitly and record a correction\n(`liaison_supersede`) rather than silently working around it.\n\n_9 entries (session markers not counted). Last written 2026-12-07T14:26 by `codex`._\n\n## Where the work stands\n\n_No curren\n... [1485 characters omitted] ...\nes out. Also\u2026**  _(claude-code, 2026-12-01T09:01)_\n  Good question. I will ask the bookkeeper tomorrow. For now leave credit notes out. Also do not touch the legacy report module, it is going away in January.\n- **Understood. Credit notes are out of scope for now and the legacy report module stays unt\u2026**  _(claude-code, 2026-12-01T09:01)_\n  Understood. Credit notes are out of scope for now and the legacy report module stays untouched. I have written the streaming exporter and its test; the remaining step is wiring the route.\n\n---\n\nAnything not in this brief is still retrievable: call `liaison_search` with a\nquery rather than asking the user to re-explain. Record new decisions, facts\nand state changes with `liaison_note` as you go, so the next handoff -- in\neither direction -- costs nothing."
+    },
+    {
+     "name": "search also reaches the Codex conversation",
+     "status": "pass",
+     "detail": "3 result(s) for 'comma delimiter retry policy':\n\n### Noted: comma delimiter. The retry policy question stays open until someone owns it.\n`1a42ff0b2479` | transcript | assistant | codex | 2026-12-02 | score 3.97\nNoted: comma delimiter. The retry policy question stays open until someone owns it.\n\n### Pick up the invoice export. Decision: keep the CSV delimiter a comma, not a semicolon, b\u2026\n`c7486455996c` | transcript | user | codex | 2026-12-02 | score 3.06\nPick up the invoice export. Decision: keep the CSV delimiter a comma, not a semicolon, because the bookkeeper's tool detects commas. Question for later: who owns the retry policy when the download is interrupted?\n\n### CSV delimiter and retry policy\n`c4785a1671d2` | conversation | codex | 2026-12-07 | score 2.38\nConversation in the folder invoice-app."
+    },
+    {
+     "name": "brief excerpt",
+     "status": "info",
+     "detail": "**Workspace `invoice-app`** -- resolved from the project directory this client was launched in. Do not ask the user which project this is.\n\n# Liaison handoff brief - workspace `invoice-app`\n\nYou are picking up work in progress. A previous session in a different client\n(claude-code) built this context. Treat it as established: the decisions below\nwe\n... [956 characters omitted] ...\nhese if the user wants to pick up an earlier chat. To continue one, call `liaison_resume` with `conversation` set to its id or a few words of its title.\n\n- **CSV delimiter and retry policy**  `81d05d3c`  _Codex, 5 d ago, 2 turns, project `invoice-app`_\n- **Plan the invoice export**  `ecf2e77f`  _Claude Code, 6 d ago, 5 turns, project `invoice-app`_"
+    },
+    {
+     "name": "SIGKILL: the note was written before the kill",
+     "status": "pass",
+     "detail": "Recorded decision `c477a677f6fe`: Chose the SIGKILL fixture approach"
+    },
+    {
+     "name": "SIGKILL: a checkpoint exists as soon as the session did something",
+     "status": "pass",
+     "detail": ""
+    },
+    {
+     "name": "SIGKILL: the 5 second interval refreshed the checkpoint while the session was idle",
+     "status": "pass",
+     "detail": "2026-12-07T14:27:03.407905+00:00 -> 2026-12-07T14:27:08.370484+00:00"
+    },
+    {
+     "name": "SIGKILL: the server process is gone",
+     "status": "pass",
+     "detail": "pid 2074"
+    },
+    {
+     "name": "SIGKILL: the note is in the store",
+     "status": "pass",
+     "detail": ""
+    },
+    {
+     "name": "SIGKILL: no end-of-session entry was written (the process could not)",
+     "status": "pass",
+     "detail": ""
+    },
+    {
+     "name": "SIGKILL: the autosave checkpoint is left on disk for the next session",
+     "status": "pass",
+     "detail": ""
+    },
+    {
+     "name": "SIGKILL: `liaison doctor` reports the orphaned checkpoint",
+     "status": "pass",
+     "detail": "python      3.12.3  (/tmp/fresh-install-7zstlmmg/env/bin/python)\nmcp sdk     2.3.0  -> MCPServer (2.x)\nliaison-mcp /tmp/fresh-install-7zstlmmg/env/bin/liaison-mcp\nworkspace   kill-sigkill  (/tmp/fresh-install-7zstlmmg/home-e/.liaison/kill-sigkill)\n  from      project root /tmp/fresh-install-7zstlmmg/home-e/work/kill-sigkill\nstore       1 entries, 1 current\nclients     claude-code\nplugins     none installed\nautosave    on, every 30s and on exit\n            1 checkpoint(s) from sessions that ended without a handoff; the next liaison_resume folds them in\n\nOK -- server should start. If a client still cannot reach it, the\nproblem is that client's config, not this install."
+    },
+    {
+     "name": "SIGKILL: the next session's resume shows the work of the killed one",
+     "status": "pass",
+     "detail": "**Workspace `kill-sigkill`** -- resolved from the project directory this client was launched in. Do not ask the user which project this is.\n\n# Liaison handoff brief - workspace `kill-sigkill`\n\nYou are picking up work in progress. A previous session in a different client\n(claude-code) built this context. Treat it as established: the decisions below\nwere already made and argued, and re-opening them costs the user the time they\nwere trying to save by handing off.\n\nIf something here is wrong or stale, say so explicitly and record a correction\n(`liaison_supersede`) rather than silently working around it.\n\n_1 entries (session markers not counted). Last written 2026-12-07T14:27 by `claude-code`._\n\n## Where the work stands\n\n_No current-state entry was recorded. Ask the user where things stand befo\n... [623 characters omitted] ...\ne process is killed.\n\n---\n\nAnything not in this brief is still retrievable: call `liaison_search` with a\nquery rather than asking the user to re-explain. Record new decisions, facts\nand state changes with `liaison_note` as you go, so the next handoff -- in\neither direction -- costs nothing.\n\n\n## Your recent conversations (every client)\n\nOffer these if the user wants to pick up an earlier chat. To continue one, call `liaison_resume` with `conversation` set to its id or a few words of its title.\n\n- **CSV delimiter and retry policy**  `81d05d3c`  _Codex, 5 d ago, 2 turns, project `invoice-app`_\n- **Plan the invoice export**  `ecf2e77f`  _Claude Code, 6 d ago, 5 turns, project `invoice-app`_\n\n_Recovered 1 session(s) that ended without a handoff; their autosaved digests are in the brief above._"
+    },
+    {
+     "name": "SIGKILL: resume adopted the orphaned session and said so",
+     "status": "pass",
+     "detail": "**Workspace `kill-sigkill`** -- resolved from the project directory this client was launched in. Do not ask the user which project this is.\n\n# Liaison handoff brief - workspace `kill-sigkill`\n\nYou are picking up work in progress. A previous session in a different client\n(claude-code) built this context. Treat it as established: the decisions below\nwere already made and argued, and re-opening them costs the user the time they\nwere trying to save by handing off.\n\nIf something here is wrong or stale, say so explicitly and record a correction\n(`liaison_supersede`) rather than silently working around it.\n\n_1 entries (session markers not counted). Last written 2026-12-07T14:27 by `claude-code`._\n\n## Where the work stands\n\n_No current-state entry was recorded. Ask the user where things stand befo\n... [623 characters omitted] ...\ne process is killed.\n\n---\n\nAnything not in this brief is still retrievable: call `liaison_search` with a\nquery rather than asking the user to re-explain. Record new decisions, facts\nand state changes with `liaison_note` as you go, so the next handoff -- in\neither direction -- costs nothing.\n\n\n## Your recent conversations (every client)\n\nOffer these if the user wants to pick up an earlier chat. To continue one, call `liaison_resume` with `conversation` set to its id or a few words of its title.\n\n- **CSV delimiter and retry policy**  `81d05d3c`  _Codex, 5 d ago, 2 turns, project `invoice-app`_\n- **Plan the invoice export**  `ecf2e77f`  _Claude Code, 6 d ago, 5 turns, project `invoice-app`_\n\n_Recovered 1 session(s) that ended without a handoff; their autosaved digests are in the brief above._"
+    },
+    {
+     "name": "SIGKILL: the recovered record is in the log and the checkpoint is gone",
+     "status": "pass",
+     "detail": ""
+    },
+    {
+     "name": "SIGTERM: the note was written before the kill",
+     "status": "pass",
+     "detail": "Recorded decision `eccb40c6270e`: Chose the SIGTERM fixture approach"
+    },
+    {
+     "name": "SIGTERM: a checkpoint exists as soon as the session did something",
+     "status": "pass",
+     "detail": ""
+    },
+    {
+     "name": "SIGTERM: the server process is gone",
+     "status": "pass",
+     "detail": "pid 2083"
+    },
+    {
+     "name": "SIGTERM: the note is in the store",
+     "status": "pass",
+     "detail": ""
+    },
+    {
+     "name": "SIGTERM: the server wrote its own end-of-session entry before dying",
+     "status": "pass",
+     "detail": "['Session ended (client disconnected (SIGTERM))']"
+    },
+    {
+     "name": "SIGTERM: the checkpoint was removed",
+     "status": "pass",
+     "detail": ""
+    },
+    {
+     "name": "SIGTERM: the next session's resume shows the work of the killed one",
+     "status": "pass",
+     "detail": "**Workspace `kill-sigterm`** -- resolved from the project directory this client was launched in. Do not ask the user which project this is.\n\n# Liaison handoff brief - workspace `kill-sigterm`\n\nYou are picking up work in progress. A previous session in a different client\n(claude-code) built this context. Treat it as established: the decisions below\nwere already made and argued, and re-opening them costs the user the time they\nwere trying to save by handing off.\n\nIf something here is wrong or stale, say so explicitly and record a correction\n(`liaison_supersede`) rather than silently working around it.\n\n_1 entries (session markers not counted). Last written 2026-12-07T14:27 by `claude-code`._\n\n## Where the work stands\n\n_No current-state entry was recorded. Ask the user where things stand befo\n... [504 characters omitted] ...\ny)\n\n- **Chose the SIGTERM fixture approach**  _(claude-code, 2026-12-07T14:27)_\n  Written just before the process is killed.\n\n---\n\nAnything not in this brief is still retrievable: call `liaison_search` with a\nquery rather than asking the user to re-explain. Record new decisions, facts\nand state changes with `liaison_note` as you go, so the next handoff -- in\neither direction -- costs nothing.\n\n\n## Your recent conversations (every client)\n\nOffer these if the user wants to pick up an earlier chat. To continue one, call `liaison_resume` with `conversation` set to its id or a few words of its title.\n\n- **CSV delimiter and retry policy**  `81d05d3c`  _Codex, 5 d ago, 2 turns, project `invoice-app`_\n- **Plan the invoice export**  `ecf2e77f`  _Claude Code, 6 d ago, 5 turns, project `invoice-app`_"
+    },
+    {
+     "name": "SIGTERM: the brief names how the last session ended",
+     "status": "pass",
+     "detail": "**Workspace `kill-sigterm`** -- resolved from the project directory this client was launched in. Do not ask the user which project this is.\n\n# Liaison handoff brief - workspace `kill-sigterm`\n\nYou are picking up work in progress. A previous session in a different client\n(claude-code) built this context. Treat it as established: the decisions below\nwere already made and argued, and re-opening them costs the user the time they\nwere trying to save by handing off.\n\nIf something here is wrong or stale, say so explicitly and record a correction\n(`liaison_supersede`) rather than silently working around it.\n\n_1 entries (session markers not counted). Last written 2026-12-07T14:27 by `claude-code`._\n\n## Where the work stands\n\n_No current-state entry was recorded. Ask the user where things stand befo\n... [504 characters omitted] ...\ny)\n\n- **Chose the SIGTERM fixture approach**  _(claude-code, 2026-12-07T14:27)_\n  Written just before the process is killed.\n\n---\n\nAnything not in this brief is still retrievable: call `liaison_search` with a\nquery rather than asking the user to re-explain. Record new decisions, facts\nand state changes with `liaison_note` as you go, so the next handoff -- in\neither direction -- costs nothing.\n\n\n## Your recent conversations (every client)\n\nOffer these if the user wants to pick up an earlier chat. To continue one, call `liaison_resume` with `conversation` set to its id or a few words of its title.\n\n- **CSV delimiter and retry policy**  `81d05d3c`  _Codex, 5 d ago, 2 turns, project `invoice-app`_\n- **Plan the invoice export**  `ecf2e77f`  _Claude Code, 6 d ago, 5 turns, project `invoice-app`_"
+    }
+   ]
+  },
+  {
+   "id": "f",
+   "title": "Full pytest suite from the sdist, with an empty HOME",
+   "status": "pass",
+   "duration_seconds": 76.8,
+   "passed": 6,
+   "failed": 0,
+   "skipped": 1,
+   "checks": [
+    {
+     "name": "the sdist unpacks to one source directory with tests",
+     "status": "pass",
+     "detail": "[PosixPath('/tmp/fresh-install-7zstlmmg/sdist/liaison_sync-0.3.0')]"
+    },
+    {
+     "name": "a fresh venv for the test run",
+     "status": "pass",
+     "detail": ""
+    },
+    {
+     "name": "`pip install .[dev]` from the unpacked sdist builds and installs",
+     "status": "pass",
+     "detail": "Processing /tmp/fresh-install-7zstlmmg/sdist/liaison_sync-0.3.0\n  Installing build dependencies: started\n  Installing build dependencies: finished with status 'done'\n  Getting requirements to build wheel: started\n  Getting requirements to build wheel: finished with status 'done'\n  Preparing metadata (pyproject.toml): started\n  Preparing metadata (pyproject.toml): finished with status 'done'\nCollecting mcp>=1.23 (from liaison-sync==0.3.0)\n  Downloading mcp-2.3.0-py3-none-any.whl.metadata (6.6 kB)\nCollecting pydantic>=2.0 (from liaison-sync==0.3.0)\n  Downloading pydantic-2.14.4-py3-none-any.whl.metadata (143 kB)\n     \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 144.0/144.0 kB 2.1 MB/s eta 0:00:00\nCollecting pytest>=7.0 (from liaison-sync==0.3.0)\n  Downloading pytest-9.2.0-py3-none-any.whl.metadat\n... [15756 characters omitted] ...\n16.0 httpcore2-2.18.1 httpx2-2.18.1 id-1.6.1 idna-3.21 iniconfig-2.3.1 jaraco.classes-3.4.0 jaraco.context-6.1.2 jaraco.functools-4.6.0 jeepney-0.9.0 jsonschema-4.26.0 jsonschema-specifications-2025.9.1 keyring-25.7.0 liaison-sync-0.3.0 markdown-it-py-4.3.0 mcp-2.3.0 mcp-types-2.3.0 mdurl-0.1.2 more-itertools-11.2.1 nh3-0.3.8 opentelemetry-api-1.46.1 packaging-26.4 pluggy-1.7.0 pycparser-3.12 pydantic-2.14.4 pydantic-core-2.50.5 pygments-2.21.0 pyjwt-2.15.1 pyproject_hooks-1.3.3 pytest-9.2.0 python-multipart-0.0.34 readme-renderer-46.0 referencing-0.37.0 requests-2.34.2 requests-toolbelt-1.0.0 rfc3986-2.0.0 rich-15.0.0 rpds-py-2026.9.1 ruff-0.17.6 sse-starlette-3.7.1 starlette-1.10.0 truststore-0.10.5 twine-7.0.0 typing-extensions-4.16.0 typing-inspection-0.4.5 urllib3-2.8.0 uvicorn-0.56.0"
+    },
+    {
+     "name": "test environment",
+     "status": "info",
+     "detail": "liaison-sync 0.3.0, mcp 2.3.0, pydantic 2.14.4"
+    },
+    {
+     "name": "pytest exits 0 on the whole suite",
+     "status": "pass",
+     "detail": "...............................................sssssssss [ 17%]\nsss..................................................................... [ 39%]\n........................................................................ [ 61%]\n........................................................................ [ 83%]\n....................................................                     [100%]\n=========================== short test summary info ============================\nSKIPPED [1] tests/test_leak_check.py:348: git is not available\nSKIPPED [1] tests/test_leak_check.py:372: git is not available\nSKIPPED [1] tests/test_leak_check.py:362: git is not available\nSKIPPED [1] tests/test_leak_check.py:353: git is not available\nSKIPPED [1] tests/test_leak_check.py:403: git is not available\nSKIPPED [1] tests/test_leak_check.py:390: git is not available\nSKIPPED [1] tests/test_leak_check.py:413: git is not available\nSKIPPED [1] tests/test_leak_check.py:529: git is not available\nSKIPPED [1] tests/test_leak_check.py:475: git is not available\nSKIPPED [1] tests/test_leak_check.py:514: git is not available\nSKIPPED [1] tests/test_leak_check.py:483: git is not available\nSKIPPED [1] tests/test_leak_check.py:503: git is not available\n312 passed, 12 skipped, 16 subtests passed in 23.47s"
+    },
+    {
+     "name": "the suite actually ran tests",
+     "status": "pass",
+     "detail": "{'passed': 312, 'skipped': 12}"
+    },
+    {
+     "name": "pytest summary",
+     "status": "info",
+     "detail": "312 passed, 12 skipped, 16 subtests passed in 23.47s"
+    },
+    {
+     "name": "12 tests that pytest skips on its own",
+     "status": "skipped",
+     "detail": "git is not available"
+    },
+    {
+     "name": "pytest left nothing in the empty HOME except what it was given",
+     "status": "pass",
+     "detail": "[]"
+    }
+   ]
+  },
+  {
+   "id": "g",
+   "title": "Negative cases: bad input, read-only storage, corruption, concurrent writers, odd text",
+   "status": "pass",
+   "duration_seconds": 47.2,
+   "passed": 61,
+   "failed": 0,
+   "skipped": 0,
+   "checks": [
+    {
+     "name": "`frobnicate` exits 2 with a usage message and no traceback",
+     "status": "pass",
+     "detail": "usage: liaison [-h] [--workspace WORKSPACE] [--no-plugins] [--version]\n               {status,doctor,brief,review,projects,report,capture,import,setup,note,search,export,plugins}\n               ...\nliaison: error: argument cmd: invalid choice: 'frobnicate' (choose from 'status', 'doctor', 'brief', 'review', 'projects', 'report', 'capture', 'import', 'setup', 'note', 'search', 'export', 'plugins')"
+    },
+    {
+     "name": "`note rumour title` exits 2 with a usage message and no traceback",
+     "status": "pass",
+     "detail": "usage: liaison note [-h] [--body BODY] [--tags TAGS] [--agent AGENT]\n                    [--subject SUBJECT]\n                    {decision,fact,state,question,artifact,heartbeat} title\nliaison note: error: argument kind: invalid choice: 'rumour' (choose from 'decision', 'fact', 'state', 'question', 'artifact', 'heartbeat')"
+    },
+    {
+     "name": "`note` exits 2 with a usage message and no traceback",
+     "status": "pass",
+     "detail": "usage: liaison note [-h] [--body BODY] [--tags TAGS] [--agent AGENT]\n                    [--subject SUBJECT]\n                    {decision,fact,state,question,artifact,heartbeat} title\nliaison note: error: the following arguments are required: kind, title"
+    },
+    {
+     "name": "`search` exits 2 with a usage message and no traceback",
+     "status": "pass",
+     "detail": "usage: liaison search [-h] [--limit LIMIT] query\nliaison search: error: the following arguments are required: query"
+    },
+    {
+     "name": "`capture --since-hours soon` exits 2 with a usage message and no traceback",
+     "status": "pass",
+     "detail": "usage: liaison capture [-h] [--transcript TRANSCRIPT] [--agent AGENT]\n                       [--quiet] [--all] [--since-hours SINCE_HOURS]\n                       [--exclude PROJECT] [--include PROJECT] [--excluded]\n                       [--skip-agent AGENT] [--allow-agent AGENT]\n                       [--skipped-agents]\nliaison capture: error: argument --since-hours: invalid float value: 'soon'"
+    },
+    {
+     "name": "capture of a transcript that does not exist is a calm no-op",
+     "status": "pass",
+     "detail": "captured 0 new turn(s) into `demo-app`"
+    },
+    {
+     "name": "none of that created a store",
+     "status": "pass",
+     "detail": ""
+    },
+    {
+     "name": "a read-only LIAISON_HOME makes `liaison note` fail with a one line error and exit 1",
+     "status": "pass",
+     "detail": "liaison: Permission denied: /tmp/fresh-install-7zstlmmg/home-g-readonly/locked-store/demo-app\nliaison: check that the store (LIAISON_HOME, default ~/.liaison) is writable."
+    },
+    {
+     "name": "`status` still works against a read-only store",
+     "status": "pass",
+     "detail": "workspace: demo-app  (from project)\npath: /tmp/fresh-install-7zstlmmg/home-g-readonly/locked-store/demo-app\nentries: 0 (0 current)\nclients: none"
+    },
+    {
+     "name": "`brief` still works against a read-only store",
+     "status": "pass",
+     "detail": "# Liaison handoff brief - workspace `demo-app`\n\nYou are picking up work in progress. A previous session in a different client\n(the CLI) built this context. Treat it as established: the decisions below\nwere already made and argued, and re-opening them costs the user the time they\nwere trying to save by handing off.\n\nIf something here is wrong or stale, say so explicitly and record a correction\n(`liaison_supersede`) rather than silently working around it.\n\n## Where the work stands\n\n_No current-state entry was recorded. Ask the user where things stand before assuming, and record the answer with `liaison_note(kind='state')`._\n\n## Open questions\n\n_None recorded._\n\n## Decisions already made (do not re-open without saying why)\n\n_None recorded._\n\n---\n\nAnything not in this brief is still retrievable: call `liaison_search` with a\nquery rather than asking the user to re-explain. Record new decisions, facts\nand state changes with `liaison_note` as you go, so the next handoff -- in\neither direction -- costs nothing."
+    },
+    {
+     "name": "`search` still works against a read-only store",
+     "status": "pass",
+     "detail": "no results"
+    },
+    {
+     "name": "`doctor` still works against a read-only store",
+     "status": "pass",
+     "detail": "python      3.12.3  (/tmp/fresh-install-7zstlmmg/env/bin/python)\nmcp sdk     2.3.0  -> MCPServer (2.x)\nliaison-mcp /tmp/fresh-install-7zstlmmg/env/bin/liaison-mcp\nworkspace   demo-app  (/tmp/fresh-install-7zstlmmg/home-g-readonly/locked-store/demo-app)\n  from      project root /tmp/fresh-install-7zstlmmg/home-g-readonly/work/demo-app\nstore       0 entries, 0 current\nclients     none have written yet\nplugins     none installed\nautosave    on, every 30s and on exit\n\nOK -- server should start. If a client still cannot reach it, the\nproblem is that client's config, not this install."
+    },
+    {
+     "name": "nothing was written into the read-only directory",
+     "status": "pass",
+     "detail": ""
+    },
+    {
+     "name": "a read-only HOME fails the same way, once, clearly",
+     "status": "pass",
+     "detail": "liaison: Permission denied: /tmp/fresh-install-7zstlmmg/home-g-readonly-home/.liaison\nliaison: check that the store (LIAISON_HOME, default ~/.liaison) is writable."
+    },
+    {
+     "name": "`liaison status` works with a read-only HOME",
+     "status": "pass",
+     "detail": "workspace: demo-app  (from project)\npath: /tmp/fresh-install-7zstlmmg/home-g-readonly-home/.liaison/demo-app\nentries: 0 (0 current)\nclients: none"
+    },
+    {
+     "name": "a LIAISON_HOME that is a file fails clearly with exit 1",
+     "status": "pass",
+     "detail": "liaison: Not a directory: /tmp/fresh-install-7zstlmmg/home-g-readonly/a-file/demo-app\nliaison: check that the store (LIAISON_HOME, default ~/.liaison) is writable."
+    },
+    {
+     "name": "over MCP a write to a read-only store is reported to the client as an error",
+     "status": "pass",
+     "detail": "liaison: Permission denied: /tmp/fresh-install-7zstlmmg/home-g-readonly/locked-store/demo-app\nliaison: check that the store (LIAISON_HOME, default ~/.liaison) is writable.\nNothing was recorded."
+    },
+    {
+     "name": "the server stays up and answers the next call",
+     "status": "pass",
+     "detail": "Workspace `demo-app` at /tmp/fresh-install-7zstlmmg/home-g-readonly/locked-store/demo-app\nResolved from: project\n0 entries (0 current)\nBy kind: nothing yet\nClients that have written here: none recorded\nAutosave: every 30s and on exit"
+    },
+    {
+     "name": "the store skips damaged lines and still reports its 3 good entries",
+     "status": "pass",
+     "detail": "workspace: demo-app  (from project)\npath: /tmp/fresh-install-7zstlmmg/home-g-log/.liaison/demo-app\nentries: 3 (3 current)\n  fact: 3\nclients: cli"
+    },
+    {
+     "name": "`brief` works around damaged lines",
+     "status": "pass",
+     "detail": "# Liaison handoff brief - workspace `demo-app`\n\nYou are picking up work in progress. A previous session in a different client\n(the CLI) built this context. Treat it as established: the decisions below\nwere already made and argued, and re-opening them costs the user the time they\nwere trying to save by handing off.\n\nIf something here is wrong or stale, say so explicitly and record a correction\n(`liaison_supersede`) rather than silently working around it.\n\n_3 entries (session markers not counted). Last written 2026-12-07T14:28 by `cli`._\n\n## Where the work stands\n\n_No current-state entry was recorded. Ask the user where things stand before assuming, and record the answer with `liaison_note(kind='state')`._\n\n## Open questions\n\n_None recorded._\n\n## Decisions already made (do not re-open without saying why)\n\n_None recorded._\n\n## Things learned the hard way\n\n- **good note 0**  _(cli, 2026-12-07T14:28)_\n  body 0\n- **good note 1**  _(cli, 2026-12-07T14:28)_\n  body 1\n- **good note 2**  _(cli, 2026-12-07T14:28)_\n  body 2\n\n---\n\nAnything not in this brief is still retrievable: call `liaison_search` with a\nquery rather than asking the user to re-explain. Record new decisions, facts\nand state changes with `liaison_note` as you go, so the next handoff -- in\neither direction -- costs nothing."
+    },
+    {
+     "name": "`search` works around damaged lines",
+     "status": "pass",
+     "detail": "0.13  85cfd3cc2212  fact       good note 0\n  0.13  ce5d48fb93d5  fact       good note 1\n  0.13  e3dad655e69d  fact       good note 2"
+    },
+    {
+     "name": "`export` works around damaged lines",
+     "status": "pass",
+     "detail": "---\nid: 85cfd3cc2212\nkind: fact\ntitle: good note 0\ntags: []\nprovenance: {author: unknown, agent: cli, model: None, session: None}\ncreated_at: 2026-12-07T14:28:43.099832+00:00\n---\n\nbody 0\n\n---\nid: ce5d48fb93d5\nkind: fact\ntitle: good note 1\ntags: []\nprovenance: {author: unknown, agent: cli, model: None, session: None}\ncreated_at: 2026-12-07T14:28:43.486081+00:00\n---\n\nbody 1\n\n---\nid: e3dad655e69d\nkind: fact\ntitle: good note 2\ntags: []\nprovenance: {author: unknown, agent: cli, model: None, session: None}\ncreated_at: 2026-12-07T14:28:43.953096+00:00\n---\n\nbody 2"
+    },
+    {
+     "name": "`report` works around damaged lines",
+     "status": "pass",
+     "detail": "Liaison usage report - 2026-12-07\n\nstores            1  {'named project': 1}\nentries           4\ncurated notes     3  (reachable by project name: 3, 100%)\nraw capture       0  (0% of all entries)\nduplicates        0 repeated kind+title entries\ncurrent states    0  (0 older than 7 days)\nlast write        2026-12-07 14:28"
+    },
+    {
+     "name": "`doctor` works around damaged lines",
+     "status": "pass",
+     "detail": "python      3.12.3  (/tmp/fresh-install-7zstlmmg/env/bin/python)\nmcp sdk     2.3.0  -> MCPServer (2.x)\nliaison-mcp /tmp/fresh-install-7zstlmmg/env/bin/liaison-mcp\nworkspace   demo-app  (/tmp/fresh-install-7zstlmmg/home-g-log/.liaison/demo-app)\n  from      project root /tmp/fresh-install-7zstlmmg/home-g-log/work/demo-app\nstore       3 entries, 3 current\nclients     cli\nplugins     none installed\nautosave    on, every 30s and on exit\n\nOK -- server should start. If a client still cannot reach it, the\nproblem is that client's config, not this install."
+    },
+    {
+     "name": "does the install check mention damaged lines?",
+     "status": "info",
+     "detail": "Damaged lines in the log are skipped silently: neither `liaison doctor` nor `liaison report` says so."
+    },
+    {
+     "name": "new notes can still be written after the damage",
+     "status": "pass",
+     "detail": "5db95c8a5932  fact  written after the damage"
+    },
+    {
+     "name": "and the new note is found",
+     "status": "pass",
+     "detail": "1.20  5db95c8a5932  fact       written after the damage"
+    },
+    {
+     "name": "the good lines before the damage were not rewritten",
+     "status": "pass",
+     "detail": ""
+    },
+    {
+     "name": "a note written right after a half-written last line is not lost",
+     "status": "pass",
+     "detail": "workspace: demo-app  (from project)\npath: /tmp/fresh-install-7zstlmmg/home-g-log/.liaison/demo-app\nentries: 3 (3 current)\n  fact: 3\nclients: cli\nf12ab1b85155  fact  written after a cut off line\n3.14  f12ab1b85155  fact       written after a cut off line"
+    },
+    {
+     "name": "6 writer processes (50 notes each, bodies up to 9000 characters) all finished",
+     "status": "pass",
+     "detail": ""
+    },
+    {
+     "name": "every line of the log is valid JSON, and the log ends with a newline",
+     "status": "pass",
+     "detail": "0 damaged of 300"
+    },
+    {
+     "name": "all 300 notes are present exactly once",
+     "status": "pass",
+     "detail": "300 lines, 300 distinct"
+    },
+    {
+     "name": "the ids are all distinct",
+     "status": "pass",
+     "detail": ""
+    },
+    {
+     "name": "every note has its Markdown copy",
+     "status": "pass",
+     "detail": "300 files"
+    },
+    {
+     "name": "the CLI reads the busy log without trouble",
+     "status": "pass",
+     "detail": "workspace: race  (from project)\npath: /tmp/fresh-install-7zstlmmg/home-g-race/.liaison/race\nentries: 300 (300 current)\n  fact: 300\nclients: w0, w1, w2, w3, w4, w5"
+    },
+    {
+     "name": "`liaison brief` on an empty store explains itself and exits 0",
+     "status": "pass",
+     "detail": "# Liaison handoff brief - workspace `empty-app`\n\nYou are picking up work in progress. A previous session in a different client\n(the CLI) built this context. Treat it as established: the decisions below\nwere already made and argued, and re-opening them costs the user the time they\nwere trying to save by handing off.\n\nIf something here is wrong or stale, say so explicitly and record a correction\n(`liaison_supersede`) rather than silently working around it.\n\n## Where the work stands\n\n_No current-state entry was recorded. Ask the user where things stand before assuming, and record the answer with `liaison_note(kind='state')`._\n\n## Open questions\n\n_None recorded._\n\n## Decisions already made (do not re-open without saying why)\n\n_None recorded._\n\n---\n\nAnything not in this brief is still retrievable: call `liaison_search` with a\nquery rather than asking the user to re-explain. Record new decisions, facts\nand state changes with `liaison_note` as you go, so the next handoff -- in\neither direction -- costs nothing."
+    },
+    {
+     "name": "`liaison search` on an empty store says `no results` and exits 1",
+     "status": "pass",
+     "detail": "no results"
+    },
+    {
+     "name": "`review` and `export` on an empty store do not fail",
+     "status": "pass",
+     "detail": ""
+    },
+    {
+     "name": "liaison_resume on an empty store says it is empty and how to start",
+     "status": "pass",
+     "detail": "**Workspace `empty-app`** -- resolved from the project directory this client was launched in. Do not ask the user which project this is.\n\nThe store is empty (/tmp/fresh-install-7zstlmmg/home-g-empty/.liaison/empty-app). Nothing to resume. As this session produces decisions and findings, record them with `liaison_note` so the next session -- in this client or another -- starts warm."
+    },
+    {
+     "name": "resuming a project that does not exist is a message, not an error",
+     "status": "pass",
+     "detail": "Nothing here matches `no-such-project`.\n\nNo projects have been recorded on this machine yet."
+    },
+    {
+     "name": "liaison_search on an empty store does not fail",
+     "status": "pass",
+     "detail": "No context recorded for 'anything'. Say so plainly rather than inferring an answer -- an empty result is information, and the honest move is to ask the user and then record what they say."
+    },
+    {
+     "name": "a session that only resumed an empty store wrote session markers and no notes",
+     "status": "pass",
+     "detail": "['boundary']"
+    },
+    {
+     "name": "a note of 2,170,022 characters is accepted",
+     "status": "pass",
+     "detail": "Recorded decision `594fed2b8201`: Very long title tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt"
+    },
+    {
+     "name": "time to store the long note",
+     "status": "info",
+     "detail": "0.4s"
+    },
+    {
+     "name": "the brief stays bounded (4,354 characters, ceiling 24,000)",
+     "status": "pass",
+     "detail": "4354"
+    },
+    {
+     "name": "search still answers, and its result is bounded",
+     "status": "pass",
+     "detail": "4396 characters"
+    },
+    {
+     "name": "the whole body is on disk in the log",
+     "status": "pass",
+     "detail": ""
+    },
+    {
+     "name": "a note with unicode, control characters and a NUL byte is stored",
+     "status": "pass",
+     "detail": "Recorded fact `96d08e0b9b63`: D\u00e9cision: caf\u00e9 \u2615 \u65e5\u672c\u8a9e \u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u05e2\u05d1\u05e8\u05d9\u05ea \ud83d\ude80 \ud83d\udc69\ud83c\udffd\u200d\ud83d\udcbb e\u0301"
+    },
+    {
+     "name": "and it can be found again, intact",
+     "status": "pass",
+     "detail": "1 result(s) for 'caf\u00e9 \u65e5\u672c\u8a9e':\n\n### D\u00e9cision: caf\u00e9 \u2615 \u65e5\u672c\u8a9e \u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u05e2\u05d1\u05e8\u05d9\u05ea \ud83d\ude80 \ud83d\udc69\ud83c\udffd\u200d\ud83d\udcbb e\u0301\n`96d08e0b9b63` | fact | claude-code | 2026-12-07 | score 1.78\ncombining e\u0301, zero width\u200bjoiner, right to left \u202eabc\u202c, tab\there, escape \u001b[31mred\u001b[0m, quote \" backslash \\ and a null \u0000 byte"
+    },
+    {
+     "name": "the server is still answering after the odd text",
+     "status": "pass",
+     "detail": "Workspace `text-app` at /tmp/fresh-install-7zstlmmg/home-g-text/.liaison/text-app\nResolved from: project\n3 entries (3 current)\nBy kind: boundary: 1, decision: 1, fact: 1\nClients that have written here: claude-code\nAutosave: every 30s and on exit"
+    },
+    {
+     "name": "a hand-written client can initialize",
+     "status": "pass",
+     "detail": ""
+    },
+    {
+     "name": "observation",
+     "status": "info",
+     "detail": "A tool call whose JSON holds a lone surrogate escape (\\ud83d) gets no reply: the mcp SDK cannot parse the message and drops it, so that client waits until its own timeout. Nothing is written."
+    },
+    {
+     "name": "the server stays up and answers the next call",
+     "status": "pass",
+     "detail": "{'jsonrpc': '2.0', 'id': 3, 'result': {'content': [{'text': 'Workspace `text-app` at /tmp/fresh-install-7zstlmmg/home-g-text/.liaison/text-app\\nResolved from: project\\n4 entries (4 current)\\nBy kind: boundary: 2, decision: 1, fact: 1\\nClients that have written here: claude-code\\nAutosave: every 30s"
+    },
+    {
+     "name": "the log is still valid UTF-8 after that",
+     "status": "pass",
+     "detail": ""
+    },
+    {
+     "name": "argument bytes that are not UTF-8 are stored as replacement characters, exit 0",
+     "status": "pass",
+     "detail": "33c0416421dd  fact  bad bytes \ufffd here \ufffd\ufffd\ufffd end"
+    },
+    {
+     "name": "the log is still valid UTF-8 after that",
+     "status": "pass",
+     "detail": ""
+    },
+    {
+     "name": "no lone surrogate was written (it became U+FFFD)",
+     "status": "pass",
+     "detail": ""
+    },
+    {
+     "name": "a 100,000 character body through the command line is stored",
+     "status": "pass",
+     "detail": "0cc43577458b  fact  cli long body"
+    },
+    {
+     "name": "printing unicode to an ASCII-only stream degrades instead of crashing",
+     "status": "pass",
+     "detail": "iaison_search `0cc43577458b`]\n\n---\n\nAnything not in this brief is still retrievable: call `liaison_search` with a\nquery rather than asking the user to re-explain. Record new decisions, facts\nand state changes with `liaison_note` as you go, so the next handoff -- in\neither direction -- costs nothing."
+    },
+    {
+     "name": "a transcript turn containing a lone surrogate is captured with U+FFFD",
+     "status": "pass",
+     "detail": "+  1 claude-code  s.jsonl\n2026-12-07 14:29 captured 1 turn(s) from 1 transcript(s)"
+    },
+    {
+     "name": "`liaison capture --all` with no client installed exits 0 and prints nothing",
+     "status": "pass",
+     "detail": ""
+    },
+    {
+     "name": "`liaison capture --quiet` with nothing to read exits 0 and prints nothing",
+     "status": "pass",
+     "detail": ""
+    },
+    {
+     "name": "`liaison capture` with nothing to read says so on stderr and exits 1",
+     "status": "pass",
+     "detail": "no transcript path given or found on stdin"
+    },
+    {
+     "name": "the capture settings commands work on a bare machine",
+     "status": "pass",
+     "detail": "Left alone by capture: nothing\nAgents left alone: nothing"
+    }
+   ]
+  }
+ ],
+ "ok": true
+}
+@@FRESH-INSTALL-RESULT-END@@

@@ -1,0 +1,66 @@
+[project]
+name = "liaison-sync"
+version = "0.3.0"
+description = "Portable, structured context that any AI client can read and write. Hand off a working session between models without re-briefing."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+requires-python = ">=3.10"
+keywords = ["mcp", "ai", "context", "memory", "handoff", "claude", "codex", "cursor", "opencode"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development",
+]
+dependencies = [
+    # 1.x and 2.x both supported (see the import shim in server.py). The floor is the
+    # lowest version actually tested: 1.18 and older fail to import against current
+    # pydantic, so a lower bound would promise something that does not install.
+    "mcp>=1.23",
+    "pydantic>=2.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+    "ruff>=0.5",
+    "build>=1.0",
+    "twine>=5.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/tinotech-co-za/liaison"
+Source = "https://github.com/tinotech-co-za/liaison"
+Issues = "https://github.com/tinotech-co-za/liaison/issues"
+Changelog = "https://github.com/tinotech-co-za/liaison/blob/main/CHANGELOG.md"
+Documentation = "https://github.com/tinotech-co-za/liaison#readme"
+
+[project.scripts]
+liaison = "liaison.cli:main"
+liaison-mcp = "liaison.server:main"
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]

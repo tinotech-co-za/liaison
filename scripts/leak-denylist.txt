@@ -1,0 +1,130 @@
+# Generic leak and secret rules for scripts/leak_check.py.
+#
+# Everything here is safe to publish: private address ranges, personal path
+# shapes, email addresses, the house spelling of the organisation name and the
+# shapes of common credentials. Project specific terms that must never appear
+# are NOT listed here. A maintainer keeps those in an untracked local file and
+# passes it with --extra FILE or the LEAK_CHECK_EXTRA environment variable.
+#
+# Format: one block per rule, a header line "[rule-id]" followed by
+# "key = value" lines. A line that starts with "#" is a comment.
+#
+#   description  What the rule catches (shown in the report).
+#   pattern      A Python regular expression, applied to one line at a time
+#                (or to one path or name). Inline flags such as (?i) go first.
+#   allow        Optional, repeatable. A regular expression tested against the
+#                text the pattern matched; a match means "this is fine".
+#   scope        content (file lines, commit text), name (paths and ref names)
+#                or all. Default: all.
+#   redact       yes to print only the first four characters of the match.
+#   min-entropy  Optional Shannon entropy (bits per character) the value must
+#                reach. The value is the group named "v", or the whole match.
+#
+# A rule can be silenced on one line with a trailing comment:
+#   leak-check: allow <rule-id> <reason>
+# The reason is required and every use is listed in the report. Longer lived
+# exceptions go in scripts/leak-allow.txt.
+#
+# This file is the only one scanned with the rules switched off, because it
+# has to contain pattern text. It is still checked by the extra patterns.
+
+[private-ipv4]
+description = Private or link-local IPv4 address (10.x, 172.16-31.x, 192.168.x, 169.254.x)
+pattern = (?<![\d.])(?:10\.(?:25[0-5]|2[0-4]\d|1?\d?\d)|172\.(?:1[6-9]|2\d|3[01])|192\.168|169\.254)\.(?:25[0-5]|2[0-4]\d|1?\d?\d)\.(?:25[0-5]|2[0-4]\d|1?\d?\d)(?![\d]|\.\d)
+
+[internal-hostname]
+description = Hostname in a private or internal-only zone (.local, .lan, .internal, .home.arpa)
+pattern = (?i)(?<![\w.-])(?:[a-z0-9][a-z0-9-]*\.)+(?:local|lan|internal|home\.arpa)(?![\w-])
+# Python attribute access such as threading.local, not a hostname.
+allow = (?i)^(?:threading|self|cls|os|sys|_thread|thread|ctx|context)\.(?:local|internal|lan)$
+
+[personal-path]
+description = Absolute path under a personal home directory (/home/NAME/, /Users/NAME/, C:\Users\NAME\)
+pattern = (?i)(?:(?<![\w.-])/home/|(?<![\w.-])/Users/|\b[a-z]:\\{1,2}Users\\{1,2})[^/\\\s"'`,;:]+
+# Placeholders and CI runner accounts are not personal.
+allow = (?i)(?:/home/|/Users/|\\Users\\{1,2})(?:<[^>]*>|\[[^\]]*\]|\{[^}]*\}|\$\{?[a-z_]+\}?|%[a-z_]+%|you|your[-_ ]?name|user|username|name|me|example|runner|runneradmin|\*)[.)\]>,]*$
+
+[email-address]
+description = Email address other than a documented placeholder or no-reply address
+pattern = [A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}
+allow = (?i)^noreply@tinotech\.co\.za$
+allow = (?i)@example\.(?:com|org)$
+allow = (?i)@users\.noreply\.github\.com$
+allow = (?i)^noreply@github\.com$
+allow = (?i)^noreply@anthropic\.com$
+# The SSH user of a hosted forge, as in git@github.com:org/repo.
+allow = (?i)^git@(?:github\.com|gitlab\.com)$
+# Placeholder addresses of the Contributor Covenant kind.
+allow = (?i)^(?:you|user|username|name|email|someone|your[-_.]?email)@(?:your[-_.]?domain|domain|example)\.[a-z]+$
+
+[tinotech-capitalisation]
+description = The organisation name is always written in lowercase
+pattern = (?i)tinotech
+allow = ^tinotech$
+
+[pem-private-key]
+description = PEM private key header
+pattern = -----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----
+redact = yes
+
+[aws-access-key]
+description = AWS access key id
+pattern = (?<![A-Za-z0-9])(?:AKIA|ASIA)[A-Z0-9]{16}(?![A-Za-z0-9])
+redact = yes
+
+[github-token]
+description = GitHub token (ghp_, gho_, ghu_, ghs_, ghr_ or github_pat_)
+pattern = (?<![A-Za-z0-9_])(?:gh[pousr]_[A-Za-z0-9]{36,255}|github_pat_[A-Za-z0-9_]{22,255})(?![A-Za-z0-9_])
+redact = yes
+
+[pypi-token]
+description = PyPI upload token
+pattern = (?<![A-Za-z0-9_-])pypi-AgE[A-Za-z0-9_-]{50,}
+redact = yes
+
+[api-key-sk]
+description = OpenAI or Anthropic style secret key (sk- followed by 32 or more characters)
+pattern = (?<![A-Za-z0-9_-])sk-(?=[A-Za-z0-9_-]*\d)[A-Za-z0-9_-]{32,}
+redact = yes
+
+[slack-token]
+description = Slack token or incoming webhook URL
+pattern = (?<![A-Za-z0-9_-])(?:xox[abpors]-[A-Za-z0-9-]{10,}|xapp-\d-[A-Za-z0-9-]{10,})|hooks\.slack\.com/services/T[A-Za-z0-9]+/B[A-Za-z0-9]+/[A-Za-z0-9]+
+redact = yes
+
+[jwt]
+description = JSON Web Token
+pattern = (?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}
+redact = yes
+
+[url-credentials]
+description = Credentials embedded in a URL (scheme://user:password@host)
+pattern = [A-Za-z][A-Za-z0-9+.-]*://[^/\s:@'"<>]+:(?P<v>[^/\s@'"<>]+)@
+allow = ://[^/\s:@]+:(?:<[^>]*>|\$\{?[A-Za-z_]+\}?|\{[^}]*\}|x{3,}|\*{3,}|password|pass|token|secret|changeme)@
+redact = yes
+
+[generic-secret-assignment]
+description = A password, secret, token or api key assigned a literal of 16 or more characters
+pattern = (?i)\b[\w.-]*(?:password|passwd|secret|token|api[_-]?key|apikey|private[_-]?key|access[_-]?key)[\w.-]*["']?\s*[:=]\s*[rbf]?["'](?P<v>[^"'\s]{16,})["']
+# Placeholders, interpolation and obvious dummies.
+allow = (?i)["'](?:<[^>]*>|\$\{?[a-z_]|\{\{|\{[a-z_]|%\(|%s|x{4,}|\*{4,}|\.{3,}|your[-_ ]|change[-_]?me|placeholder|redacted|example|dummy)
+redact = yes
+
+# Digests written as sha256=... or sha256:... (wheel RECORD files, lock files, checksums)
+# are public hashes, not secrets, so a value directly after a hash algorithm name is skipped.
+[high-entropy-hex]
+description = Long hexadecimal value assigned on a line (32 or more characters, looks random)
+pattern = (?i)(?<!sha1)(?<!sha224)(?<!sha256)(?<!sha384)(?<!sha512)(?<!md5)[:=]\s*["']?(?<![0-9a-f])(?P<v>(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{32,})(?![0-9a-z])
+min-entropy = 3.0
+redact = yes
+
+[high-entropy-base64]
+description = Long base64 or url-safe base64 value assigned on a line (32 or more characters, looks random)
+pattern = (?<!sha1)(?<!sha224)(?<!sha256)(?<!sha384)(?<!sha512)(?<!md5)[:=]\s*["']?(?<![A-Za-z0-9+/_-])(?P<v>(?=[A-Za-z0-9+/_-]*[A-Z])(?=[A-Za-z0-9+/_-]*[a-z])(?=[A-Za-z0-9+/_-]*\d)(?:[A-Za-z0-9+/]{32,}={0,2}|[A-Za-z0-9_-]{32,}))(?![A-Za-z0-9+/_-])
+min-entropy = 4.3
+redact = yes
+
+[forbidden-file]
+description = File or directory that never belongs in a public repository or package (environment files, keys, caches, virtual environments, databases)
+scope = name
+pattern = (?i)(?:^|/)(?:\.env(?:\.(?!example(?:/|$))[^/]*)?|\.git|\.venv|venv|site-packages|node_modules|__pycache__|\.pytest_cache|\.ruff_cache|\.mypy_cache|\.DS_Store|Thumbs\.db|id_rsa|id_ed25519|pyvenv\.cfg|[^/]+\.(?:pem|key|p12|pfx|pyc|pyo|swp|sqlite3?|db|log|bak|orig))(?:/|$)

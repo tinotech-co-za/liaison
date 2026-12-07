@@ -1,0 +1,14 @@
+# Justified exceptions for scripts/leak_check.py, one per line:
+#
+#   path-glob  rule-id  reason
+#
+# The path is the repository path (shell-style glob, * also matches /). The rule
+# id is a rule from leak-denylist.txt or a built-in one. The reason is required.
+# Every entry is printed in the report with the number of times it was used, and
+# an entry that matches nothing is called out so it can be removed. Prefer a
+# trailing "leak-check: allow <rule-id> <reason>" comment on the line itself when
+# the file can carry one; use this file for lines that cannot.
+
+# A deliberate canary string: the test proves this text is never captured or
+# stored. It is not a credential.
+tests/test_opencode.py  generic-secret-assignment  CANARY-DO-NOT-READ is a fixture canary, not a credential

@@ -1,0 +1,5 @@
+include LICENSE NOTICE CHANGELOG.md README.md SETUP.md llms-install.md
+graft tests
+graft docs
+graft scripts
+global-exclude *.py[cod] __pycache__

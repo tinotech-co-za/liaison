@@ -45,6 +45,7 @@ versions may add some.
 
 | Event | `ctx` attributes | What a handler may return |
 |---|---|---|
+| `note_duplicate` | `candidate` (stored `Entry`), `kind`, `store` | `False` to skip a matching candidate, or `None` to leave it eligible |
 | `before_append` | `entry`, `store`, `origin` | `None` to keep the entry as it is, or an `Entry` to write instead |
 | `after_append` | `entry`, `store`, `origin` | nothing |
 | `before_resume` | `store`, `agent`, `focus`, `conversation` | a one line string shown at the top of the resume brief, or `None` |
@@ -57,9 +58,11 @@ versions may add some.
 Notes:
 
 * A handler cannot stop an entry from being written. `before_append` may change an entry, never cancel it.
+* Since 0.3.2, `note_duplicate` runs for each recent entry that already matches the note's kind, title, body and tags.
+  A candidate is skipped if any handler returns `False`. Liaison checks older matches and writes a new note if none qualify.
 * `origin` says where a write came from. It is `"local"` for entries Liaison writes itself. A plugin that writes
   entries through `Store.append(entry, origin="...")` chooses its own value, which lets its other handlers recognise them.
-* `before_append` and `after_append` run inline, on whichever thread is writing, so they must be quick and thread safe.
+* `note_duplicate`, `before_append` and `after_append` run inline on the writing thread, so they must be quick and thread safe.
   All other events run with a time limit (5 seconds by default, `LIAISON_PLUGIN_TIMEOUT` to change it). A handler that
   overruns is abandoned for that call.
 * Do not print to standard output from inside `liaison-mcp`. Standard output carries the MCP protocol.
@@ -158,7 +161,7 @@ A plugin that is broken must not break Liaison.
 * A plugin that fails to import, or whose `register` raises, is skipped. The reason is shown by `liaison plugins`
   and `liaison doctor`. Everything else keeps working.
 * A handler that raises is ignored for that call. After three failures in a row it is switched off until the process ends.
-* A slow handler (every event except `before_append` and `after_append`) is abandoned when its time limit passes.
+* A handler subject to a time limit is abandoned when its time limit passes.
 * A subcommand that fails prints one line to standard error and exits with status 1. No other command is affected.
 * Failures are appended to `<LIAISON_HOME>/plugins.log`.
 

@@ -39,6 +39,7 @@ API_VERSION = 1
 # write path must stay ordered); `bounded` handlers run on a daemon thread with a
 # deadline and are abandoned for that call if they overrun it.
 EVENTS = {
+    "note_duplicate": "inline",
     "before_append": "inline",
     "after_append": "inline",
     "before_resume": "bounded",

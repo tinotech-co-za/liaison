@@ -14,6 +14,7 @@ import re
 from collections.abc import Iterable
 from datetime import datetime, timezone
 
+from . import plugins
 from .schema import Entry, Provenance
 from .store import Store
 
@@ -85,7 +86,9 @@ def record(
             if age_seconds(prev.created_at) > window:
                 break
             if prev.kind == kind and fingerprint(prev.kind, prev.title, prev.body, prev.tags) == wanted:
-                return prev, prev
+                votes = plugins.emit("note_duplicate", candidate=prev, kind=kind, store=store)
+                if not any(vote is False for vote in votes):
+                    return prev, prev
 
     entry = Entry(
         workspace=store.workspace,

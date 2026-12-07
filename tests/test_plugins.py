@@ -15,7 +15,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from liaison import cli, plugins, server
+from liaison import cli, notes, plugins, server
 from liaison.schema import Entry
 from liaison.store import Store
 
@@ -277,6 +277,31 @@ def test_a_success_resets_the_failure_count(load, tmp_path):
     for i in range(12):
         store.append(Entry(workspace="w", kind="fact", title=f"n{i}"))
     assert state["n"] == 12  # never reached three in a row
+
+
+def test_note_duplicate_can_skip_a_matching_candidate(load, tmp_path):
+    source = "one"
+
+    def register(api):
+        @api.on("note_duplicate")
+        def same_source(ctx):
+            assert ctx.kind == "fact" and ctx.store is store
+            return ctx.candidate.x_source == source
+
+        @api.on("before_append")
+        def stamp(ctx):
+            return ctx.entry.model_copy(update={"x_source": source})
+
+    load(ep("sources", register))
+    store = Store("w", tmp_path)
+    first, _ = notes.record(store, kind="fact", title="One result")
+    source = "two"
+    second, duplicate = notes.record(store, kind="fact", title="One result")
+    assert second.id != first.id and duplicate is None
+    source = "one"
+    reused, duplicate = notes.record(store, kind="fact", title="One result")
+    assert reused.id == first.id and duplicate == reused
+    assert [entry.x_source for entry in store.all()] == ["one", "two"]
 
 
 def test_before_append_may_replace_the_entry_and_the_replacement_is_what_is_written(load, tmp_path):

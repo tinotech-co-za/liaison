@@ -2317,6 +2317,20 @@ def test_tool_finds_a_windows_exe_next_to_the_interpreter(tmp_path, monkeypatch)
     assert setup._tool("liaison") == str(tmp_path / "liaison.exe")
 
 
+def test_tool_finds_a_script_in_the_install_scripts_folder(tmp_path, monkeypatch):
+    """A python.org install keeps console scripts in <prefix>/Scripts, not beside python.exe."""
+    import sysconfig
+
+    import liaison.setup as setup
+
+    interpreter, scripts = tmp_path / "Python312", tmp_path / "Python312" / "Scripts"
+    scripts.mkdir(parents=True)
+    (scripts / "liaison.exe").write_text("")
+    monkeypatch.setattr(setup, "_bin_dir", lambda: interpreter)
+    monkeypatch.setattr(sysconfig, "get_path", lambda name, *a, **k: str(scripts))
+    assert setup._tool("liaison") == str(scripts / "liaison.exe")
+
+
 def test_setup_creates_the_windows_scheduled_task_itself(machine, monkeypatch):
     """Windows used to get a command to copy and run. A person who has to do that
     skips it, and a capture that is not scheduled is not a capture."""

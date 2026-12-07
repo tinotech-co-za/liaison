@@ -15,6 +15,7 @@ import hashlib
 import json
 import re
 import time
+import uuid
 from datetime import datetime, timezone
 from typing import Literal
 
@@ -124,7 +125,9 @@ class Entry(BaseModel):
         if not self.created_at:
             self.created_at = datetime.now(timezone.utc).isoformat()
         if not self.id:
-            seed = f"{self.workspace}|{self.kind}|{self.title}|{self.created_at}|{time.time_ns()}"
+            # The clock alone is not enough: Windows ticks about every 16 ms, so two entries
+            # written back to back would share a timestamp and so an id.
+            seed = f"{self.workspace}|{self.kind}|{self.title}|{self.created_at}|{time.time_ns()}|{uuid.uuid4().hex}"
             self.id = hashlib.sha256(seed.encode()).hexdigest()[:12]
 
     # --- rendering -------------------------------------------------------

@@ -39,6 +39,17 @@ def _line(**extra):
 # --- repeated ids ---------------------------------------------------------------
 
 
+def test_entries_made_in_the_same_clock_tick_get_different_ids(monkeypatch):
+    """Windows ticks about every 16 ms; two entries written back to back must not collide."""
+    import liaison.schema as schema
+
+    monkeypatch.setattr(schema.time, "time_ns", lambda: 1)
+    stamp = "2026-01-01T00:00:00+00:00"
+    a = Entry(workspace="p", kind="fact", title="same", body="same", created_at=stamp)
+    b = Entry(workspace="p", kind="fact", title="same", body="same", created_at=stamp)
+    assert a.id != b.id
+
+
 def test_a_duplicated_line_in_the_log_is_one_entry(tmp_path):
     s = Store("dup", root=tmp_path)
     e = s.append(Entry(workspace="dup", kind="fact", title="once"))

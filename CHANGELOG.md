@@ -28,5 +28,13 @@ First open source release.
   and exercises the commands, the MCP server, capture, autosave recovery and the test suite from the sdist, with a
   report under `evidence/fresh-install/`.
 
+### Fixed
+
+* On Windows, `liaison setup` finds `liaison` and `liaison-mcp` in the Python install's `Scripts` folder, so the paths it
+  writes into client configuration are absolute for a python.org install too.
+* On Windows, Cursor conversations are filed under their project: the drive letter in Cursor's workspace address is now
+  read correctly.
+* Two notes written within the same instant no longer risk sharing an id (Windows clocks tick about every 16 ms).
+
 [Unreleased]: https://github.com/tinotech-co-za/liaison/compare/v0.3.0...HEAD
 [0.3.0]: https://github.com/tinotech-co-za/liaison/releases/tag/v0.3.0

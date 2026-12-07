@@ -52,6 +52,8 @@ allow = (?i)@example\.(?:com|org)$
 allow = (?i)@users\.noreply\.github\.com$
 allow = (?i)^noreply@github\.com$
 allow = (?i)^noreply@anthropic\.com$
+# The address Dependabot signs its commits with: GitHub's public support address.
+allow = (?i)^support@github\.com$
 # The SSH user of a hosted forge, as in git@github.com:org/repo.
 allow = (?i)^git@(?:github\.com|gitlab\.com)$
 # Placeholder addresses of the Contributor Covenant kind.

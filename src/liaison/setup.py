@@ -23,6 +23,7 @@ import os
 import shutil
 import subprocess
 import sys
+import sysconfig
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -45,10 +46,12 @@ def _bin_dir() -> Path:
 
 def _tool(name: str) -> str:
     """Absolute path to one of our own commands, next to this interpreter."""
-    # Windows installs console scripts as NAME.exe in the Scripts folder.
-    for candidate in (_bin_dir() / name, _bin_dir() / f"{name}.exe"):
-        if candidate.exists():
-            return str(candidate)
+    # Windows installs console scripts as NAME.exe in the Scripts folder. For a
+    # python.org install that folder is beside, not inside, the interpreter's own.
+    for folder in (_bin_dir(), Path(sysconfig.get_path("scripts"))):
+        for candidate in (folder / name, folder / f"{name}.exe"):
+            if candidate.exists():
+                return str(candidate)
     return shutil.which(name) or name
 
 

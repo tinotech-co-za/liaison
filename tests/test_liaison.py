@@ -3,6 +3,7 @@ import os
 import sqlite3 as _sqlite3
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -782,6 +783,7 @@ def test_the_heartbeat_refreshes_liveness_with_no_new_activity(store):
     first = json.loads(_checkpoints(store)[0].read_text())
 
     assert rec.flush() is None  # nothing new, no write
+    time.sleep(0.05)  # Windows clocks tick about every 16 ms: let last_seen move
     assert rec.flush(heartbeat=True) is not None
 
     second = json.loads(_checkpoints(store)[0].read_text())

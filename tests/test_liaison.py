@@ -3,9 +3,11 @@ import os
 import sqlite3 as _sqlite3
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
+from _platform import set_home
 from liaison.handoff import build_brief
 from liaison.retrieval import search, tokenize
 from liaison.schema import Entry, Provenance
@@ -331,7 +333,7 @@ def test_home_directory_is_never_treated_as_a_project(tmp_path, monkeypatch):
     home = tmp_path / "home"
     home.mkdir()
     monkeypatch.delenv("LIAISON_WORKSPACE", raising=False)
-    monkeypatch.setenv("HOME", str(home))
+    set_home(monkeypatch, home)
     monkeypatch.chdir(home)
 
     resolved = resolve_workspace()
@@ -346,7 +348,7 @@ def test_marker_above_home_is_not_adopted(tmp_path, monkeypatch):
     home = tmp_path / "home"
     (home / "work").mkdir(parents=True)
     monkeypatch.delenv("LIAISON_WORKSPACE", raising=False)
-    monkeypatch.setenv("HOME", str(home))
+    set_home(monkeypatch, home)
     monkeypatch.chdir(home / "work")
     assert find_project_root() is None
     assert resolve_workspace().name == "work"
@@ -640,6 +642,13 @@ def test_a_killed_server_still_records_the_session(tmp_path):
                 pass
 
     killed = Store("killed-ws", tmp_path)
+    if sys.platform == "win32":
+        # Windows has no SIGTERM: send_signal is TerminateProcess, so no exit hook
+        # runs. The contract there is the checkpoint the server wrote as it went,
+        # which the next session folds into the log when it starts.
+        from liaison.autosave import recover_orphans
+
+        recover_orphans(killed)
     titles = [e.title for e in killed.all()]
     assert "Settle via RTP" in titles
     ended = [e for e in killed.all() if e.kind == "boundary" and e.title.startswith("Session ended")]
@@ -1723,12 +1732,15 @@ def machine(tmp_path, monkeypatch):
     home = tmp_path / "home"
     (home / ".claude").mkdir(parents=True)
     (home / ".codex").mkdir()
-    monkeypatch.setenv("HOME", str(home))
+    set_home(monkeypatch, home)
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(home / ".claude"))
     monkeypatch.setenv("CODEX_HOME", str(home / ".codex"))
     import liaison.setup as setup
 
     monkeypatch.setattr(setup.shutil, "which", lambda n: "/usr/local/bin/claude" if n == "claude" else None)
+    # The fixture's expectations (no systemctl, so no scheduled scan) are about Linux,
+    # whichever machine runs them; the platform-specific tests pin their own.
+    monkeypatch.setattr(setup.sys, "platform", "linux")
     calls = []
 
     def run(cmd):
@@ -1770,7 +1782,7 @@ def test_setup_apply_wires_everything_with_absolute_paths(machine):
     # Stop hook: async, absolute
     hooks = json.loads((home / ".claude" / "settings.json").read_text())["hooks"]["Stop"]
     cmd = hooks[0]["hooks"][0]
-    assert cmd["async"] is True and os.path.isabs(cmd["command"].split()[0])
+    assert cmd["async"] is True and os.path.isabs(cmd["command"].rsplit(" capture", 1)[0].strip('"'))
     # Codex: right table name (mcp_servers, not mcpServers)
     toml = (home / ".codex" / "config.toml").read_text()
     assert "[mcp_servers.liaison]" in toml and 'LIAISON_AGENT = "codex"' in toml
@@ -1829,7 +1841,7 @@ def test_setup_refuses_to_overwrite_a_malformed_settings_file(machine):
 def test_setup_skips_clients_that_are_not_installed(tmp_path, monkeypatch):
     home = tmp_path / "bare"
     home.mkdir()
-    monkeypatch.setenv("HOME", str(home))
+    set_home(monkeypatch, home)
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(home / ".claude"))
     monkeypatch.setenv("CODEX_HOME", str(home / ".codex"))
     import liaison.setup as setup
@@ -1990,7 +2002,7 @@ class _Cursor:
     def workspace(self, wid, folder, composers=()):
         d = self.user / "workspaceStorage" / wid
         d.mkdir()
-        (d / "workspace.json").write_text(json.dumps({"folder": f"file://{folder}"}))
+        (d / "workspace.json").write_text(json.dumps({"folder": Path(folder).as_uri()}))
         w = _sqlite3.connect(d / "state.vscdb")
         w.execute("create table ItemTable (key text unique, value blob)")
         w.execute(
@@ -2213,8 +2225,9 @@ def test_cursor_absent_is_not_an_error(tmp_path, monkeypatch):
 
 def test_cursor_path_with_uri_special_characters_still_opens(tmp_path, monkeypatch):
     """Real installs live under 'Application Support'; a path can also hold ? # or %,
-    which a SQLite URI would otherwise read as syntax and open the wrong file."""
-    c = _Cursor(tmp_path / "Cursor #1 100% real?")
+    which a SQLite URI would otherwise read as syntax and open the wrong file.
+    Windows forbids `?` in a file name, so there the name carries only # and %."""
+    c = _Cursor(tmp_path / ("Cursor #1 100% real" if sys.platform == "win32" else "Cursor #1 100% real?"))
     monkeypatch.setenv("CURSOR_USER_DIR", str(c.user))
     c.conversation(CID, [(1, "reachable", None)])
     from liaison.cursor import read_turns
@@ -2223,6 +2236,17 @@ def test_cursor_path_with_uri_special_characters_still_opens(tmp_path, monkeypat
         assert [t["text"] for t in read_turns(c.db_path)] == ["reachable"]
     finally:
         c.close()
+
+
+def test_cursor_reads_a_windows_workspace_uri_as_a_drive_path():
+    """Cursor writes file:///c%3A/Users/me/proj on Windows. The slash before the
+    drive letter belongs to the URI, not to the path."""
+    from liaison.cursor import _folder
+
+    assert _folder("file:///c%3A/Users/me/my%20proj") == "c:/Users/me/my proj"
+    assert _folder("file:///C:/Users/me/proj") == "C:/Users/me/proj"
+    assert _folder("file:///home/me/proj") == "/home/me/proj"
+    assert _folder("vscode-remote://ssh-remote%2Bbox/home/me/proj") == ""
 
 
 # --- Windows hardening -------------------------------------------------------

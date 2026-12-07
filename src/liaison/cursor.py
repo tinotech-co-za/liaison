@@ -116,7 +116,12 @@ def _folder(uri) -> str:
     parsed = urlparse(uri)
     if parsed.scheme != "file":
         return ""  # a remote workspace has no local folder to resolve
-    return unquote(parsed.path)
+    path = unquote(parsed.path)
+    # A Windows file URI is file:///c%3A/Users/me/proj; the slash before the
+    # drive letter is URI syntax, not part of the path.
+    if len(path) > 2 and path[0] == "/" and path[1].isalpha() and path[2] == ":":
+        path = path[1:]
+    return path
 
 
 def _iso(ms) -> str:

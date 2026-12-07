@@ -34,7 +34,7 @@ usually `~/.local/bin`; `pipx ensurepath` fixes it. Open a new terminal afterwar
 
 ```bash
 liaison setup            # shows the plan; changes nothing
-liaison setup --apply    # makes the changes, backing up every file first
+liaison setup --apply    # makes the changes; config files that already exist are backed up first
 ```
 
 For each client it finds, setup does one of these:
@@ -314,8 +314,8 @@ liaison setup --remove            # shows the plan; changes nothing
 liaison setup --remove --apply    # unregisters the server, removes the hook and the scheduled scan
 ```
 
-It removes only Liaison's own entries, leaves your other hooks and settings alone and backs up each file first. Then
-remove the program:
+It removes only Liaison's own entries, leaves your other hooks and settings alone and backs up each config file it
+edits first. Then remove the program:
 
 ```bash
 pipx uninstall liaison-sync       # or: uv tool uninstall liaison-sync, or: pip uninstall liaison-sync

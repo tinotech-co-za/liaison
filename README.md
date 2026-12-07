@@ -36,11 +36,13 @@ pick the work up without a recap. Everything runs locally.
 
 1. Read https://raw.githubusercontent.com/tinotech-co-za/liaison/main/llms-install.md and follow it step by step.
 2. If you cannot fetch that page, do this instead: install the PyPI package liaison-sync (pipx install liaison-sync,
-   or uv tool install liaison-sync, or a virtual environment; Python 3.10 or newer; ask me before using sudo),
-   run `liaison setup` and show me the plan, run `liaison setup --apply`, then run `liaison doctor` and make sure it
-   ends with OK.
+   or uv tool install liaison-sync, or a virtual environment; Python 3.10 or newer; ask me before using sudo; if
+   `liaison` is not on PATH yet, call it by its full path), run `liaison setup` and show me the plan, run
+   `liaison setup --apply` and read every line (`[~]` or `[!]` means that step did not happen; a client that is not
+   installed is just skipped), then run `liaison doctor` from inside a project folder and make sure it ends with OK.
 3. Only change what those steps change. Never ask for or print API keys.
-4. Tell me what you installed, which clients you connected, and which clients I need to restart.
+4. Tell me what you installed, which clients you connected, which steps were not applied and why, and which clients I
+   need to restart.
 ```
 
 The agent installs the package, shows you the plan before it edits any client configuration, connects the clients it
@@ -64,8 +66,8 @@ A virtual environment also works: `sudo apt install python3-venv`, then
 `python3 -m venv ~/.venvs/liaison && ~/.venvs/liaison/bin/pip install liaison-sync`, and add `~/.venvs/liaison/bin` to
 your `PATH`, so that `liaison setup` and your clients can find `liaison` and `liaison-mcp`.
 
-Then connect your clients. The first command only shows the plan; the second makes the changes, backing up each file
-first:
+Then connect your clients. The first command only shows the plan; the second makes the changes, copying each config
+file that already exists to a `.liaison-bak-<timestamp>` file before it edits it:
 
 ```bash
 liaison setup

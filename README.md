@@ -1,7 +1,7 @@
 # Liaison
 
-[![CI](https://github.com/tinotech-co-za/liaison/actions/workflows/ci.yml/badge.svg)](https://github.com/tinotech-co-za/liaison/actions/workflows/ci.yml)
-[![PyPI](https://img.shields.io/pypi/v/liaison-sync.svg)](https://pypi.org/project/liaison-sync/)
+[![CI on main](https://github.com/tinotech-co-za/liaison/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/tinotech-co-za/liaison/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush)
+[![PyPI](https://img.shields.io/pypi/v/liaison-sync?label=PyPI)](https://pypi.org/project/liaison-sync/)
 [![Python versions](https://img.shields.io/pypi/pyversions/liaison-sync.svg)](https://pypi.org/project/liaison-sync/)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](https://github.com/tinotech-co-za/liaison/blob/main/LICENSE)
 

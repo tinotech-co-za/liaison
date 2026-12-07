@@ -502,7 +502,8 @@ def _main(argv: list[str] | None = None) -> int:
             todo = sum(1 for s_ in steps if s_.state == "todo")
             flag = "--remove --apply" if a.remove else "--apply"
             print(
-                f"\n{todo} change(s) pending. Run `liaison setup {flag}` to make them; every file is backed up first."
+                f"\n{todo} change(s) pending. Run `liaison setup {flag}` to make them. "
+                "Liaison backs up existing client configuration files before editing them directly."
             )
             if a.remove:
                 print("Your context in ~/.liaison is not touched.")

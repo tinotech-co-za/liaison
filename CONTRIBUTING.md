@@ -146,7 +146,8 @@ Commit identities must pass the same email rule: use a no-reply address such as 
    `CHANGELOG.md` for anything a user would notice.
 6. Run the checks above, then open the pull request and fill in the template.
 
-A maintainer will review it. CI must pass on every supported Python version and operating system before a merge.
+A maintainer will review it. Pull requests run CI on Linux, macOS and Windows. The branch rules require the Linux
+and Windows checks, and pushes to `main` rerun those checks.
 
 ### Commit messages
 

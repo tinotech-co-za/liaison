@@ -7,6 +7,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-07
+
+### Fixed
+
+* Clarify how to find the installed command, review the setup plan and run `liaison doctor` from a project folder.
+* Explain in the setup plan which client configuration files Liaison backs up before editing.
+* Point the README badges to CI on `main` and the current PyPI release.
+
 ## [0.3.0] - 2026-12-07
 
 First open source release.
@@ -41,5 +49,6 @@ First open source release.
   read correctly.
 * Two notes written within the same instant no longer risk sharing an id (Windows clocks tick about every 16 ms).
 
-[Unreleased]: https://github.com/tinotech-co-za/liaison/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/tinotech-co-za/liaison/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/tinotech-co-za/liaison/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/tinotech-co-za/liaison/releases/tag/v0.3.0

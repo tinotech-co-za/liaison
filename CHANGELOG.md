@@ -30,6 +30,11 @@ First open source release.
 
 ### Fixed
 
+* `liaison brief` and the brief that `liaison_handoff` returns now end with a "Last captured conversation" section when
+  the project has a captured conversation, so a person who relied on automatic capture alone no longer gets a brief
+  with nothing in it. The section holds the end of the most recent conversation of that project, bounded to about 3,000
+  characters, and says it is captured text rather than curated decisions. A brief with no captured conversation is
+  unchanged, and `liaison_resume` keeps its list of conversations to pick from.
 * On Windows, `liaison setup` finds `liaison` and `liaison-mcp` in the Python install's `Scripts` folder, so the paths it
   writes into client configuration are absolute for a python.org install too.
 * On Windows, Cursor conversations are filed under their project: the drive letter in Cursor's workspace address is now

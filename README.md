@@ -90,6 +90,12 @@ your clients can start it. It exits non-zero and says what is wrong. Run it befo
 3. **Limit or switch.** When you say you are hitting a limit, the client calls `liaison_handoff`, which closes the
    session and returns the brief. Open another client in the same project and it calls `liaison_resume` and carries on.
 
+If nothing was recorded with `liaison_note`, the brief still carries the conversation. It has a "Last captured
+conversation" section: the most recent conversation of this project, its title, client and age, and its last turns as
+captured text (about 3,000 characters, keeping the end, where the conclusions are). That text is verbatim, not curated
+decisions; curated decisions and open questions come only from `liaison_note`. `liaison_resume` instead offers a list of
+recent conversations to pick from, so it does not repeat the excerpt.
+
 If the client you need next has no MCP, or you cannot open it, print the same brief and paste it anywhere:
 
 ```bash

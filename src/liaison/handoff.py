@@ -25,6 +25,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from . import conversations
 from .retrieval import search
 from .schema import Entry
 from .store import Store
@@ -45,6 +46,11 @@ _ARTIFACTS = (300, 600)
 _EXTRA = (400, 2000)
 _TITLES_SHOWN = 5  # entries that miss the budget, named by title
 BRIEF_MAX_CHARS = 24_000
+# The whole "Last captured conversation" section, heading and notes included. The
+# excerpt is tried at these (turn text budget, per turn cap) sizes, largest first,
+# until the section fits; the end of the conversation is always kept.
+CONVERSATION_MAX_CHARS = 3000
+_CONVERSATION_SIZES = ((2000, 700), (1400, 500), (900, 350), (500, 250), (250, 150))
 
 _HEADER = """# Liaison handoff brief - workspace `{workspace}`
 
@@ -94,6 +100,37 @@ def _fit(ranked: list[Entry], budget: tuple[int, int]) -> list[str]:
     return lines
 
 
+def _last_conversation(store: Store, curated_empty: bool) -> str:
+    """The most recent captured conversation of this workspace, bounded, or "".
+
+    Capture records what was said without anyone calling `liaison_note`. A brief
+    that carried only curated entries would be empty for a person who relied on
+    capture alone, and the CLI brief is the fallback for a chat window that cannot
+    call tools. So the end of that conversation goes in, verbatim and clearly
+    labelled as such, reusing the same listing and excerpt `liaison_resume` uses.
+    """
+    mine = [c for c in conversations.gather(store.root.parent) if c.workspace == store.workspace]
+    if not mine:
+        return ""
+    chosen = mine[0]
+    heading = "\n## Last captured conversation\n"
+    lead = (
+        "_Nothing was recorded with `liaison_note`; the conversation below is the record._\n\n" if curated_empty else ""
+    )
+    meta = f"**{chosen.title[:90]}**  _{chosen.client_name}, {conversations._ago(chosen.last_at)}_\n"
+    note = (
+        "\n\n_These turns are verbatim captured text, not curated decisions. Curated decisions and "
+        "open questions come from `liaison_note`._"
+    )
+    text = ""
+    for max_chars, per_turn in _CONVERSATION_SIZES:
+        body = conversations.excerpt(chosen, root=store.root.parent, max_chars=max_chars, per_turn=per_turn)
+        text = "\n".join([heading, lead + meta, body]) + note
+        if len(text) <= CONVERSATION_MAX_CHARS:
+            return text
+    return text[: CONVERSATION_MAX_CHARS - len(note) - 4].rstrip() + " ..." + note
+
+
 def build_brief(
     store: Store,
     focus: str | None = None,
@@ -101,6 +138,7 @@ def build_brief(
     max_facts: int = 8,
     from_agent: str = "unknown client",
     where: Callable[[Entry], bool] | None = None,
+    last_conversation: bool = False,
 ) -> str:
     live = store.live(where=where)
     dead = store.superseded_ids()
@@ -184,6 +222,11 @@ def build_brief(
             parts.extend(_fit([e for e, _ in hits], _EXTRA))
         else:
             parts.append("_Nothing further._")
+
+    if last_conversation:
+        section = _last_conversation(store, curated_empty=not questions and not decisions)
+        if section:
+            parts.append(section)
 
     parts.append(_FOOTER)
     return "\n".join(parts)

@@ -180,7 +180,15 @@ listed by title and id, and `liaison_search` given the id returns it whole.
 their review date. The log is only as fresh as the last note, so a brief that stayed silent about a running session would
 read as the current state of work that has moved on.
 
-`liaison brief` prints the same document so it can be pasted into a client that has no MCP.
+`liaison brief` prints the same document so it can be pasted into a client that has no MCP. That client cannot call
+tools, and a person who relied on automatic capture alone has no `liaison_note` entries, so `liaison brief` and the brief
+`liaison_handoff` returns (`build_brief(..., last_conversation=True)`) add a "Last captured conversation" section when the
+project has one. It is the most recent conversation of this project only, found with `conversations.gather` and cut with
+`conversations.excerpt`, which keeps the end of the conversation and holds the whole section to
+`CONVERSATION_MAX_CHARS` (3,000 characters). It says the turns are verbatim captured text, not curated decisions, and,
+when there are no open questions or decisions, that nothing was recorded with `liaison_note` and the conversation is the
+record. A project with no captured conversation gets exactly the brief it got before. `liaison_resume` does not add the
+section: it offers the list of recent conversations to pick from, and a chosen one is shown whole by `conversation`.
 
 ## Search
 

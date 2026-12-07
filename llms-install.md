@@ -79,7 +79,7 @@ Only do this for clients the user actually has, and show them the entry you adde
   client calls `liaison_resume` and continues.
 * Where the data lives: `~/.liaison/<project>/` on this machine only. How to stop capture and delete data is in the
   Privacy section of https://github.com/tinotech-co-za/liaison#privacy .
-* To undo the client changes: `liaison setup --remove` (it never touches the stored data).
+* To undo the client changes: `liaison setup --remove --apply` (without `--apply` it only prints the plan; it never touches the stored data).
 
 Finish with a short report: what you installed and how, which clients were connected, what you added to Cursor or
 Gemini by hand (if anything), the `liaison doctor` result, and what the user must restart.

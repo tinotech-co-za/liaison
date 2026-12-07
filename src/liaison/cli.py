@@ -410,7 +410,7 @@ def _main(argv: list[str] | None = None) -> int:
             print(line)
 
     elif a.cmd == "brief":
-        print(build_brief(store, focus=a.focus, from_agent="the CLI"))
+        print(build_brief(store, focus=a.focus, from_agent="the CLI", last_conversation=True))
 
     elif a.cmd == "capture":
         # Hooks are fired by the client, not chosen by a model, so this path

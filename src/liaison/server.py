@@ -527,7 +527,7 @@ def liaison_handoff(reason: str = "manual", note: str = "", agent: str = "", foc
     # recorder this session is closed. If work continues after the handoff,
     # autosave picks it back up and closes that tail on the way out.
     recorder.mark_handoff()
-    brief = build_brief(store, focus=focus or None, from_agent=agent or "a previous session")
+    brief = build_brief(store, focus=focus or None, from_agent=agent or "a previous session", last_conversation=True)
     # Give the user one line to carry, so picking this up elsewhere never
     # depends on the next client guessing which project it is looking at.
     pickup = (

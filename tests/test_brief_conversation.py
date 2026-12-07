@@ -32,7 +32,9 @@ def project(tmp_path, monkeypatch):
     proj = tmp_path / "invoices"
     (proj / ".git").mkdir(parents=True)
     transcript = tmp_path / "session.jsonl"
-    transcript.write_text(FIXTURE.read_text(encoding="utf-8").replace("@PROJECT_DIR@", str(proj)), encoding="utf-8")
+    # The path goes into JSON text, so a Windows path needs its backslashes escaped.
+    cwd = json.dumps(str(proj))[1:-1]
+    transcript.write_text(FIXTURE.read_text(encoding="utf-8").replace("@PROJECT_DIR@", cwd), encoding="utf-8")
     monkeypatch.chdir(proj)
     written = capture.capture(transcript, agent="claude-code")
     assert written

@@ -95,8 +95,9 @@ your clients can start it. It exits non-zero and says what is wrong. Run it befo
 If nothing was recorded with `liaison_note`, the brief still carries the conversation. It has a "Last captured
 conversation" section: the most recent conversation of this project, its title, client and age, and its last turns as
 captured text (about 3,000 characters, keeping the end, where the conclusions are). That text is verbatim, not curated
-decisions; curated decisions and open questions come only from `liaison_note`. `liaison_resume` instead offers a list of
-recent conversations to pick from, so it does not repeat the excerpt.
+decisions; curated decisions and open questions come only from `liaison_note`. When a project has no current notes to
+brief, `liaison_resume` also includes the latest captured excerpt. You can still pick another chat from its list of recent
+conversations.
 
 If the client you need next has no MCP, or you cannot open it, print the same brief and paste it anywhere:
 

@@ -157,6 +157,7 @@ def test_resume_lists_conversations_and_resumes_the_chosen_one(home, tmp_path, m
 
     plain = liaison_resume(agent="gemini-cli")
     assert "Your recent conversations" in plain and "Orders locking" in plain
+    assert "Last captured conversation" not in plain and "retry on conflict" not in plain
     cid = conversations.gather()[0].id
     out = liaison_resume(agent="gemini-cli", conversation=cid)
     assert 'Resuming the conversation "Orders locking"' in out
@@ -164,6 +165,7 @@ def test_resume_lists_conversations_and_resumes_the_chosen_one(home, tmp_path, m
     assert "project `alpha`" in out
     assert "Unrelated beta decision" not in out  # it went to the chat's own project
     assert "Your recent conversations" not in out
+    assert "Last captured conversation" not in out
     # The machine name is not recorded, so it cannot appear in a list or a brief.
     host = socket.gethostname()
     assert host not in Store("alpha").log_path.read_text(encoding="utf-8")

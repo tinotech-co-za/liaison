@@ -24,6 +24,7 @@ Three rules shaped it:
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import Literal
 
 from . import conversations
 from .retrieval import search
@@ -109,7 +110,7 @@ def _last_conversation(store: Store, curated_empty: bool) -> str:
     call tools. So the end of that conversation goes in, verbatim and clearly
     labelled as such, reusing the same listing and excerpt `liaison_resume` uses.
     """
-    mine = [c for c in conversations.gather(store.root.parent) if c.workspace == store.workspace]
+    mine = conversations.gather(store.root.parent, workspace=store.workspace)
     if not mine:
         return ""
     chosen = mine[0]
@@ -138,7 +139,7 @@ def build_brief(
     max_facts: int = 8,
     from_agent: str = "unknown client",
     where: Callable[[Entry], bool] | None = None,
-    last_conversation: bool = False,
+    last_conversation: bool | Literal["fallback"] = False,
 ) -> str:
     live = store.live(where=where)
     dead = store.superseded_ids()
@@ -160,6 +161,10 @@ def build_brief(
     # and letting one through here overwrites the most useful line in the
     # brief: what the previous session was in the middle of.
     boundaries = [e for e in live if e.kind == "boundary" and e.title.startswith("Session ended")][-1:]
+    has_curated_context = any((state, questions, decisions, facts, artifacts))
+    capture_section = ""
+    if last_conversation is True or (last_conversation == "fallback" and not has_curated_context and where is None):
+        capture_section = _last_conversation(store, curated_empty=not has_curated_context)
 
     parts: list[str] = [_HEADER.format(workspace=store.workspace, from_agent=from_agent)]
 
@@ -180,6 +185,8 @@ def build_brief(
     parts.append("## Where the work stands\n")
     if state:
         parts.extend(_fit(state[:4], _STATE))
+    elif capture_section:
+        parts.append("_No current-state note was recorded. Check the captured conversation below for recent progress._")
     else:
         parts.append(
             "_No current-state entry was recorded. Ask the user where things stand "
@@ -223,10 +230,8 @@ def build_brief(
         else:
             parts.append("_Nothing further._")
 
-    if last_conversation:
-        section = _last_conversation(store, curated_empty=not questions and not decisions)
-        if section:
-            parts.append(section)
+    if capture_section:
+        parts.append(capture_section)
 
     parts.append(_FOOTER)
     return "\n".join(parts)

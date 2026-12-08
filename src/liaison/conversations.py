@@ -91,11 +91,11 @@ def find_entry(
     return None, None
 
 
-def gather(root: Path | None = None) -> list[Conversation]:
-    """Every conversation this machine knows about, most recently active first."""
+def gather(root: Path | None = None, *, workspace: str | None = None) -> list[Conversation]:
+    """List conversations by last activity, optionally within one workspace."""
     base = Path(root or default_root())
     found: dict[str, Conversation] = {}
-    for ws in _workspaces(base):
+    for ws in [workspace] if workspace is not None else _workspaces(base):
         store = Store(ws, root=base)
         everything = store.all()
         dead = store.superseded_ids(everything)

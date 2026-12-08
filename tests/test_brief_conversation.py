@@ -139,12 +139,19 @@ def test_another_workspaces_conversation_does_not_leak_in(project, tmp_path, mon
     assert SECTION not in _handoff_brief()
 
 
-def test_resume_keeps_its_picker_and_does_not_repeat_the_excerpt(project):
+def test_resume_uses_capture_until_there_are_notes_and_keeps_its_picker(project, monkeypatch):
     import liaison.server as server
+    from liaison.schema import Entry
 
-    server._RECORDER = None
+    monkeypatch.setattr(server, "_RECORDER", None)
     out = server.liaison_resume(agent="codex")
-    server._RECORDER = None
     assert "Your recent conversations" in out
+    excerpt = out.split(SECTION, 1)[1]
+    assert all(text in excerpt for text in (DECISION_ONE, DECISION_TWO, QUESTION))
+    assert "Ask the user where things stand" not in out
+
+    Store("invoices").append(Entry(workspace="invoices", kind="decision", title="Use CSV"))
+    out = server.liaison_resume(agent="codex")
+    assert "Use CSV" in out and "Your recent conversations" in out
     assert SECTION not in out
     assert DECISION_ONE not in out

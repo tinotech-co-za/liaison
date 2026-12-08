@@ -249,7 +249,12 @@ def liaison_resume(focus: str = "", agent: str = "", ref: str = "", conversation
         )
     # Build the brief BEFORE recording the resume, so the brief reflects the
     # store exactly as the previous session left it.
-    brief = build_brief(store, focus=focus or None, from_agent=_last_writer(store, agent))
+    brief = build_brief(
+        store,
+        focus=focus or None,
+        from_agent=_last_writer(store, agent),
+        last_conversation=False if conversation else "fallback",
+    )
     store.append(
         Entry(
             workspace=store.workspace,

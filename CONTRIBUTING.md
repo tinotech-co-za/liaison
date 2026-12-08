@@ -149,6 +149,9 @@ Commit identities must pass the same email rule: use a no-reply address such as 
 A maintainer will review it. Pull requests run CI on Linux, macOS and Windows. The branch rules require the Linux
 and Windows checks, and pushes to `main` rerun those checks.
 
+Use a GitHub-provided noreply address for public commits and for merges made through GitHub. Check the author and
+committer before creating a release tag. The default branch rejects new commits with an unapproved email address.
+
 ### Commit messages
 
 A short imperative subject, 72 characters or fewer: "Fix duplicate transcript lines", not "Fixed" or "Fixes". Add a body

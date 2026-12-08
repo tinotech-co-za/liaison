@@ -46,6 +46,7 @@ allow = (?i)(?:/home/|/Users/|\\Users\\{1,2})(?:<[^>]*>|\[[^\]]*\]|\{[^}]*\}|\$\
 
 [email-address]
 description = Email address other than a documented placeholder or no-reply address
+redact = yes
 pattern = [A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}
 allow = (?i)^noreply@tinotech\.co\.za$
 allow = (?i)@example\.(?:com|org)$

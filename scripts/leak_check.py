@@ -455,7 +455,7 @@ def scan_git_metadata(scanner: Scanner, git: Git) -> None:
         dict.fromkeys(git.lines("rev-list", "--branches", "--tags", "--remotes", *(["HEAD"] if has_head else [])))
     )
     for sha, _kind, content in git.batch(commits):
-        scanner.scan_text(f"git:commit:{sha[:7]}", content.decode("utf-8", "replace"), "git")
+        scanner.scan_text(f"git:commit:{sha}", content.decode("utf-8", "replace"), "git")
     scanner.counts["commits"] = len(commits)
 
     refs = git.lines(

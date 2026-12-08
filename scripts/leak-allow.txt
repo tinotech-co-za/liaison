@@ -12,3 +12,7 @@
 # A deliberate canary string: the test proves this text is never captured or
 # stored. It is not a credential.
 tests/test_opencode.py  generic-secret-assignment  CANARY-DO-NOT-READ is a fixture canary, not a credential
+
+# The maintainer accepted this existing commit. The exception covers only its
+# immutable metadata and leaves the same rule active for every other object.
+git:commit:45ba4d500fdbfcec51feeb98c9202583a7c057cc  email-address  Accepted author metadata on the unpublished 0.3.3 release commit  # leak-check: allow high-entropy-hex This is a public Git object ID

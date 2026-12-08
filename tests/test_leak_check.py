@@ -368,6 +368,7 @@ class GitTests(Base):
         self.assertEqual(code, 1)
         self.assertIn("git:commit:", out)
         self.assertIn("[email-address]", out)
+        self.assertNotIn(EMAIL, out)
 
     def test_a_commit_message_branch_tag_and_remote_are_checked(self):
         self.write("a.txt", "x\n")

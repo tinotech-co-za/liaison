@@ -45,7 +45,7 @@ For each client it finds, setup does one of these:
 | Codex | Appends an `[mcp_servers.liaison]` block to `~/.codex/config.toml` |
 | OpenCode | Runs `opencode mcp add --global ...` |
 | Cursor, Gemini CLI | Nothing; configure these by hand (section 3) |
-| All of them | Installs a scheduled scan that runs `liaison capture --all` every two minutes: a launchd agent on macOS, a systemd user timer on Linux (a crontab line is suggested when there is no systemd), a scheduled task named `LiaisonCapture` on Windows |
+| All of them | Installs a scheduled scan that runs `liaison capture --all` every two minutes: a launchd agent on macOS, a systemd user timer on Linux, or a scheduled task named `LiaisonCapture` on Windows. On Linux without systemd, it suggests a crontab line if `crontab` is available, or a manual capture command otherwise. |
 
 It is safe to run again: a step that is already done reports "already done" instead of duplicating. It refuses to touch a
 settings file that does not parse, and a step that fails does not stop the others. A client that is not installed is
@@ -225,11 +225,13 @@ If you ran `liaison setup --apply`, this is already on. There are two mechanisms
 
 Both are incremental and idempotent: a watermark per session means running capture a hundred times duplicates nothing.
 
-To set up the scan by hand on Linux without systemd, add a crontab line:
+On Linux without systemd, add a crontab line if `crontab` is available:
 
 ```
 */2 * * * * /absolute/path/to/liaison capture --all --quiet
 ```
+
+If neither scheduler is available, run `liaison capture --all` whenever you want to scan for new conversations.
 
 **Prove it works:**
 

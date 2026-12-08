@@ -78,9 +78,9 @@ Read the `--apply` output line by line, one line per step:
 
 * `[x]` means the step was done (or was already done).
 * `[~]` or `[!]` means the step did **not** happen. Do not assume success. Typical causes: `[~]` on the scheduled
-  scan when the machine has no `systemctl` (no systemd), where `liaison setup` only prints a crontab line to add
-  yourself; `[!]` on a client whose command or config folder is not found (`claude` or `opencode` not on `PATH`, no
-  `~/.codex`); `[!]` on a step that failed, with the error beneath it.
+  scan when the machine has no `systemctl`. Setup suggests a crontab line if `crontab` is available, or a manual
+  capture command otherwise. `[!]` can appear when a client command or config folder is missing (`claude` or
+  `opencode` is missing from `PATH`, or there is no `~/.codex`). A failed step shows the error beneath it.
 * A `[!]` for a client that is simply not installed is not an error. Report it as "client not installed, skipped".
 * For any other `[~]` or `[!]` line, try the fix in scope. If a step still cannot be applied, leave it.
 

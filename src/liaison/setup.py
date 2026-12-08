@@ -325,7 +325,14 @@ def _scheduled_scan(run: Callable) -> Step:
         return Step(name, "todo", f"create scheduled task {TASK_NAME} (every 2 minutes, as you): {command}", apply_win)
     if sys.platform != "darwin":
         if not shutil.which("systemctl"):
-            return Step(name, "manual", f"add to crontab:  */2 * * * * {_tool('liaison')} capture --all")
+            command = f"{_tool('liaison')} capture --all"
+            if shutil.which("crontab"):
+                return Step(name, "manual", f"add to crontab:  */2 * * * * {command}")
+            return Step(
+                name,
+                "manual",
+                f"background scan was not scheduled: systemctl and crontab are unavailable. Run `{command}` manually.",
+            )
         unit_dir = _systemd_dir()
         if (unit_dir / f"{_TIMER}.timer").exists():
             return Step(name, "done", f"{_TIMER}.timer already installed")

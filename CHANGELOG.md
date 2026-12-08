@@ -7,6 +7,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+* Report when Linux setup cannot schedule background capture and show the manual capture command.
+
 ## [0.3.2] - 2026-12-07
 
 ### Added

@@ -2410,9 +2410,20 @@ def test_without_systemd_linux_falls_back_to_a_crontab_line(machine, monkeypatch
     home, run, _ = machine
     from liaison import setup
 
-    monkeypatch.setattr(setup.sys, "platform", "linux")  # the fixture's `which` finds no systemctl
+    monkeypatch.setattr(setup.shutil, "which", lambda command: "/usr/bin/crontab" if command == "crontab" else None)
     step = _by_name(setup.build_plan(run), "Scheduled")
     assert step.state == "manual" and "crontab" in step.detail and "capture --all" in step.detail
+
+
+def test_setup_reports_when_no_linux_scheduler_is_available(machine):
+    _, run, _ = machine
+    from liaison import setup
+
+    step = _by_name(setup.build_plan(run), "Scheduled")
+    assert step.state == "manual"
+    assert "systemctl and crontab are unavailable" in step.detail
+    assert "capture --all" in step.detail and "manually" in step.detail
+    assert step.apply is None
 
 
 # --- OpenCode setup ----------------------------------------------------------

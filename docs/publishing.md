@@ -47,7 +47,9 @@ No API token is created or stored anywhere.
    `Unreleased` section above it, and update the comparison links at the bottom. The release notes are taken from that
    section, so it must exist and must not be empty.
 5. Merge the pull request.
-6. Tag the merge commit and push the tag:
+6. Verify the push CI run on `main` passed for the exact commit you will tag, including the leak check. Check the
+   Git author and committer configuration before making an annotated tag. For a macOS-specific change, verify on a Mac
+   or run **macOS verification** separately. Then tag and push:
 
    ```bash
    git checkout main
@@ -90,9 +92,10 @@ No API token is created or stored anywhere.
 
 ## If something goes wrong
 
-* **The version check fails.** The tag, `pyproject.toml` and `__version__` disagree. Delete the tag
-  (`git push --delete origin vX.Y.Z` and `git tag -d vX.Y.Z`), fix the version in a pull request, and tag again.
-* **The changelog check fails.** `CHANGELOG.md` has no section for the version, or it is empty. Fix it the same way.
+* **The version or changelog check fails.** Fix the release metadata in a pull request and use the next unused version.
+  Release tags are protected against updates and deletion.
+* **A temporary runner or service error stops a release.** Rerun the failed jobs from the existing run to keep the
+  same tag and reuse successful jobs.
 * **PyPI rejects the publish with a trusted publishing error.** Compare the publisher on PyPI with the
   table above, character by character: owner, repository, workflow file name and environment name must all match. The
   workflow must run from the tag in the `tinotech-co-za/liaison` repository.

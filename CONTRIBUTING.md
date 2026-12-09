@@ -50,7 +50,7 @@ bash scripts/fresh-install-test.sh
 ```
 
 `scripts/fresh-install-smoke.py` is the MCP handshake part of the install check. CI runs it against the built wheel on
-Linux, macOS and Windows.
+Linux and Windows. The on-demand **macOS verification** workflow runs the same smoke test on macOS.
 
 ### Fresh install test
 
@@ -85,8 +85,8 @@ exits non-zero if anything failed. Containers, images built by the script and th
 `liaison-fresh-install` and are removed on exit; `--keep` leaves them for debugging. The base images are left in the
 Docker cache. Host names, addresses and paths are scrubbed from the logs before they are written.
 
-Docker runs Linux, so Windows and macOS are covered by the CI matrix only. CI runs this script in the `fresh-install`
-job and uploads the report as a build artifact.
+These containers run Linux. The Windows CI jobs and the on-demand macOS workflow provide coverage on those platforms.
+CI runs this script in the `fresh-install` job and uploads the report as a build artifact.
 
 ### Leak check
 
@@ -146,8 +146,9 @@ Commit identities must pass the same email rule: use a no-reply address such as 
    `CHANGELOG.md` for anything a user would notice.
 6. Run the checks above, then open the pull request and fill in the template.
 
-A maintainer will review it. Pull requests run CI on Linux, macOS and Windows. The branch rules require the Linux
-and Windows checks, and pushes to `main` rerun those checks.
+A maintainer will review it. Pull requests and pushes to `main` run required checks on Linux and Windows.
+For macOS-specific changes, run the tests on a Mac or dispatch **macOS verification** from the Actions tab.
+That workflow tests Python 3.10 through 3.13 and smoke-tests the wheel on Python 3.12.
 
 Use a GitHub-provided noreply address for public commits and for merges made through GitHub. Check the author and
 committer before creating a release tag. The default branch rejects new commits with an unapproved email address.

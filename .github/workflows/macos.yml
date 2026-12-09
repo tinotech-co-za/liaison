@@ -1,0 +1,41 @@
+name: macOS verification
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test (Python ${{ matrix.python-version }}, macOS)
+    runs-on: macos-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Run the test suite
+        run: |
+          python -m pip install -e ".[dev]"
+          python -m pytest
+      - name: Build and smoke-test a clean wheel install
+        if: matrix.python-version == '3.12'
+        env:
+          LIAISON_HOME: ${{ runner.temp }}/liaison-home
+        run: |
+          python -m build
+          python -m venv "$RUNNER_TEMP/smoke-venv"
+          export PATH="$RUNNER_TEMP/smoke-venv/bin:$PATH"
+          python -m pip install dist/*.whl
+          liaison --help
+          liaison doctor
+          liaison plugins
+          python scripts/fresh-install-smoke.py

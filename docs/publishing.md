@@ -48,7 +48,7 @@ No API token is created or stored anywhere.
    section, so it must exist and must not be empty.
 5. Merge the pull request.
 6. Verify the push CI run on `main` passed for the exact commit you will tag, including the leak check. Check the
-   Git author and committer configuration before making an annotated tag. For a macOS-specific change, verify on a Mac
+   maintainer identity before making an annotated tag. For a macOS-specific change, verify on a Mac
    or run **macOS verification** separately. Then tag and push:
 
    ```bash

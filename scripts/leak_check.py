@@ -58,6 +58,8 @@ BUILTIN_RULES = {
 SUPPRESS_RE = re.compile(r"leak-check:\s*allow\s+([A-Za-z0-9_.:-]+(?:,[A-Za-z0-9_.:-]+)*)(.*)$")
 STRING_RUN_RE = re.compile(rb"[\x20-\x7e]{6,}")
 CONTROL_RE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
+COMMIT_IDENTITY_RE = re.compile(r"(?:author|committer) [^<>]* <([^<>\s]+)> \d+ [+-]\d{4}")
+ATTRIBUTION_TRAILER_RE = re.compile(r"(?:Co-authored-by|Signed-off-by): [^<>]* <([^<>\s]+)>", re.IGNORECASE)
 
 
 class UsageError(Exception):
@@ -284,6 +286,7 @@ class Scanner:
         line: int,
         loc: str,
         use_generic: bool,
+        attribution: tuple[int, int] | None = None,
     ) -> None:
         marker = SUPPRESS_RE.search(text) if scope == "content" else None
         suppress_ids: set[str] = set()
@@ -295,6 +298,8 @@ class Scanner:
             if not rule.applies(scope):
                 continue
             for start, end, vs, ve in rule.find(text):
+                if rule.id == "email-address" and attribution == (vs, ve):
+                    continue
                 if rule.id in suppress_ids:
                     if reason:
                         self.suppressed.append({"path": path, "line": line, "rule": rule.id, "reason": reason})
@@ -320,9 +325,20 @@ class Scanner:
         self._scan_string(path, name, "name", surface, origin, 0, "", use_generic)
 
     def scan_text(self, path: str, text: str, surface: str, origin: str = "", use_generic: bool = True) -> None:
+        is_commit = surface == "git" and path.startswith("git:commit:")
+        header_lines = text.partition("\n\n")[0].count("\n") + 1 if is_commit else 0
         for number, line in enumerate(text.split("\n"), 1):
             if line:
-                self._scan_string(path, line.rstrip("\r"), "content", surface, origin, number, str(number), use_generic)
+                line = line.rstrip("\r")
+                attribution = None
+                if is_commit:
+                    pattern = COMMIT_IDENTITY_RE if number <= header_lines else ATTRIBUTION_TRAILER_RE
+                    match = pattern.fullmatch(line)
+                    if match:
+                        attribution = match.span(1)
+                elif surface == "git" and path == "git:config:user.email":
+                    attribution = (0, len(line))
+                self._scan_string(path, line, "content", surface, origin, number, str(number), use_generic, attribution)
 
     def scan_bytes(self, path: str, data: bytes, surface: str, origin: str = "", use_generic: bool = True) -> None:
         """Scan a file's bytes: text by line, binary by its printable string runs."""

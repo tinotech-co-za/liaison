@@ -359,11 +359,17 @@ class GitTests(Base):
         self.assertIn("new.txt:1: [private-ipv4]", out)
         self.assertNotIn("ignored.txt", out)
 
-    def test_a_personal_commit_identity_fails(self):
+    def test_usual_git_attribution_passes(self):
         self.write("a.txt", "x\n")
         self.git("add", "-A")
-        self.git("-c", f"user.email={EMAIL}", "-c", "user.name=Alice", "commit", "-q", "-m", "More",
-                 "--author", f"Alice <{EMAIL}>")  # fmt: skip
+        self.git("config", "user.email", EMAIL)
+        self.git("commit", "-q", "-m", "More", "-m", f"Co-authored-by: Alice <{EMAIL}>", "--signoff")
+        code, out, _ = self.check("--history")
+        self.assertEqual(code, 0, out)
+
+    def test_personal_email_in_a_commit_message_is_still_redacted_and_flagged(self):
+        self.write("a.txt", "x\n")
+        self.commit(f"Contact Alice at {EMAIL}")
         code, out, _ = self.check()
         self.assertEqual(code, 1)
         self.assertIn("git:commit:", out)
@@ -384,7 +390,6 @@ class GitTests(Base):
             "git:ref:refs/heads/feature-",
             "git:tag:refs/tags/v1",
             "git:remote:remote.origin.url",
-            "git:config:user.email",
         ):
             self.assertIn(expected, out)
 

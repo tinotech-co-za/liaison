@@ -104,7 +104,7 @@ It looks at:
 * every tracked file and every untracked file that git does not ignore, plus file names (binary files are scanned for
   readable text, and only a short list of image and font types is allowed);
 * git metadata: commit author and committer, commit messages, branch and tag names, remote URLs and the repository's
-  `user.*` settings;
+  `user.*` settings. Normal Git attribution addresses and the local `user.email` value are accepted;
 * with `--dist`, every member of each sdist and wheel, including the metadata, and any member that does not belong
   (environment files, caches, build output, tests in a wheel, files git does not track);
 * with `--history`, every file in every reachable commit, so a leak that a later commit removed is still found.
@@ -150,8 +150,8 @@ A maintainer will review it. Pull requests and pushes to `main` run required che
 For macOS-specific changes, run the tests on a Mac or dispatch **macOS verification** from the Actions tab.
 That workflow tests Python 3.10 through 3.13 and smoke-tests the wheel on Python 3.12.
 
-Use a GitHub-provided noreply address for public commits and for merges made through GitHub. Check the author and
-committer before creating a release tag. The default branch rejects new commits with an unapproved email address.
+Use your usual Git email address for commits. GitHub's noreply address is optional if you prefer to keep that
+address private.
 
 ### Commit messages
 

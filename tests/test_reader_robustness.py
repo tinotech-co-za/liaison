@@ -46,12 +46,13 @@ def test_entry_with_a_unicode_separator_is_read_back_by_every_reader(sep, monkey
     assert [w["name"] for w in resolve(written.id)] == ["proj"]
     assert report.store_report()["entries"] == 1
 
-    registry.register_alias("proj", "target")
-    assert [row["entries"] for row in migrate.plan()] == [1]
-
     monkeypatch.setenv("LIAISON_WORKSPACE", "proj")
     assert cli.main(["status"]) == 0
     assert "entries: 1 (1 current)" in capsys.readouterr().out
+
+    # Last, because once "proj" is linked to "target" every lookup of "proj" goes to "target".
+    registry.register_alias("proj", "target")
+    assert [row["entries"] for row in migrate.plan()] == [1]
 
 
 def test_log_with_windows_line_endings_is_still_read():

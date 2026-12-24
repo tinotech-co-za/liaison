@@ -113,14 +113,17 @@ saying "I am switching", or a rate-limit error the client shows you.
 
 ## Supported clients
 
+`liaison setup` registers Claude Code, Codex, Grok Build and OpenCode automatically. Cursor and Gemini CLI are
+[configured by hand](https://github.com/tinotech-co-za/liaison/blob/main/SETUP.md#3-client-by-client-by-hand).
+
 | Client | MCP tools | Automatic capture | How capture reads it |
 |---|---|---|---|
-| Claude Code | yes | yes | JSONL transcripts under `~/.claude/projects/` (honours `CLAUDE_CONFIG_DIR`), plus a Stop hook |
-| Codex | yes | yes | JSONL rollouts under `~/.codex/sessions/` (honours `CODEX_HOME`) |
-| Grok Build | yes | no | MCP tools only; Grok transcripts are not captured yet |
-| Cursor | yes | yes | Cursor's local `state.vscdb` database, opened read-only |
-| OpenCode | yes | yes | OpenCode's local `opencode.db` database, opened read-only |
-| Gemini CLI | yes | no | MCP tools only; nothing is read from Gemini CLI |
+| Claude Code | yes, set up for you | yes | JSONL transcripts under `~/.claude/projects/` (honours `CLAUDE_CONFIG_DIR`), plus a Stop hook |
+| Codex | yes, set up for you | yes | JSONL rollouts under `~/.codex/sessions/` (honours `CODEX_HOME`) |
+| Grok Build | yes, set up for you | no | MCP tools only; Grok transcripts are not captured yet |
+| Cursor | yes, [set up by hand](https://github.com/tinotech-co-za/liaison/blob/main/SETUP.md#3-client-by-client-by-hand) | yes | Cursor's local `state.vscdb` database, opened read-only |
+| OpenCode | yes, set up for you | yes | OpenCode's local `opencode.db` database, opened read-only |
+| Gemini CLI | yes, [set up by hand](https://github.com/tinotech-co-za/liaison/blob/main/SETUP.md#3-client-by-client-by-hand) | no | MCP tools only; nothing is read from Gemini CLI |
 
 Any other MCP client can use the six tools; only Claude Code, Codex, Cursor and OpenCode are captured. ChatGPT and claude.ai keep conversations
 on their own servers, so for those there is `liaison import`, which reads a data export you download yourself.

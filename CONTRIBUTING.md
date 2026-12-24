@@ -52,6 +52,26 @@ bash scripts/fresh-install-test.sh
 `scripts/fresh-install-smoke.py` is the MCP handshake part of the install check. CI runs it against the built wheel on
 Linux and Windows. The on-demand **macOS verification** workflow runs the same smoke test on macOS.
 
+### Run CI locally
+
+`scripts/ci-local.sh` runs the CI jobs on your machine, one line of output per job. It needs Docker, git, bash and
+Python 3.10 or newer; the tests for each Python version run in `python:3.X-slim` containers.
+
+```bash
+bash scripts/ci-local.sh            # everything
+bash scripts/ci-local.sh --fast     # everything except the fresh install test
+bash scripts/ci-local.sh --jobs lint,test --python 3.12
+```
+
+* `--jobs LIST` picks stages from `lint,test,build,leak,smoke,fresh`.
+* `--python VERSION` limits the tests to that version; repeat it for more than one.
+* `--fast` skips the fresh install test, which takes a few minutes.
+* `--repeat N` runs the selected stages N times and reports how many passed.
+* `--load` keeps the CPU busy during the run, to flush out timing flakes.
+
+Full logs go to a run directory under `$TMPDIR` or `/tmp`, and its path is printed first. The Windows and macOS jobs
+only run on GitHub.
+
 ### Fresh install test
 
 `scripts/fresh-install-test.sh` proves the package works on a machine that holds nothing of yours. It needs Docker, git

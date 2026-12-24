@@ -7,6 +7,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+* `liaison setup` registers the MCP server with Grok Build in `~/.grok/config.toml` (or `$GROK_HOME`), and `--remove`
+  takes it out. Grok also loads Claude Code's MCP servers, so before this a Grok session could record its notes as
+  Claude Code. Grok transcripts are not captured yet. Checked against the Grok Build docs, not a running `grok`.
+
 ### Fixed
 
 * Read back entries that contain Unicode line separators, and skip non-object lines and broken transcript links instead of failing.

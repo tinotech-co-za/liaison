@@ -1,8 +1,11 @@
 import json
 import os
+import queue
+import signal
 import sqlite3 as _sqlite3
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -552,18 +555,36 @@ def test_resume_names_the_workspace_and_tells_the_model_not_to_ask(tmp_path, mon
     assert "acme-api" in liaison_resume(agent="codex")
 
 
+# A ceiling for a hung child, never a delay: every wait ends as soon as its event arrives.
+CHILD_TIMEOUT = 60
+
+
 def _rpc(proc, payload):
     proc.stdin.write((json.dumps(payload) + "\n").encode())
     proc.stdin.flush()
 
 
-def _await_id(proc, wanted, timeout=20):
-    import time
+def _reader(stream):
+    """Drain `stream` on a thread, so waiting for a reply can time out (pipes cannot be polled on Windows)."""
+    lines = queue.Queue()
 
-    deadline = time.time() + timeout
-    while time.time() < deadline:
-        line = proc.stdout.readline()
-        if not line:
+    def pump():
+        for line in stream:
+            lines.put(line)
+        lines.put(None)  # end of stream: the child is gone
+
+    thread = threading.Thread(target=pump, daemon=True)
+    thread.start()
+    return lines, thread
+
+
+def _await_id(lines, wanted):
+    while True:
+        try:
+            line = lines.get(timeout=CHILD_TIMEOUT)
+        except queue.Empty:
+            return None
+        if line is None:
             return None
         try:
             msg = json.loads(line)
@@ -571,7 +592,6 @@ def _await_id(proc, wanted, timeout=20):
             continue
         if msg.get("id") == wanted:
             return msg
-    return None
 
 
 def test_a_killed_server_still_records_the_session(tmp_path):
@@ -579,8 +599,6 @@ def test_a_killed_server_still_records_the_session(tmp_path):
     mid-turn, and `liaison_handoff` is never called. Nothing in the session may
     depend on the model getting a last word in.
     """
-    import signal as signalmod
-
     env = {
         **os.environ,
         "LIAISON_HOME": str(tmp_path),
@@ -588,13 +606,17 @@ def test_a_killed_server_still_records_the_session(tmp_path):
         "LIAISON_AGENT": "test-client",
         "LIAISON_AUTOSAVE": "on",
     }
-    proc = subprocess.Popen(
-        [sys.executable, "-c", "from liaison.server import main; main()"],
-        stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        env=env,
-    )
+    # stderr goes to a file: an undrained pipe can fill up and stall the server.
+    log = tmp_path / "server-stderr.log"
+    with log.open("wb") as errors:
+        proc = subprocess.Popen(
+            [sys.executable, "-c", "from liaison.server import main; main()"],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=errors,
+            env=env,
+        )
+    replies, pump = _reader(proc.stdout)
     try:
         _rpc(
             proc,
@@ -609,7 +631,7 @@ def test_a_killed_server_still_records_the_session(tmp_path):
                 },
             },
         )
-        assert _await_id(proc, 1) is not None, "server never completed initialize"
+        assert _await_id(replies, 1), f"server never completed initialize: {log.read_text(errors='replace')}"
         _rpc(proc, {"jsonrpc": "2.0", "method": "notifications/initialized"})
 
         _rpc(
@@ -629,19 +651,21 @@ def test_a_killed_server_still_records_the_session(tmp_path):
                 },
             },
         )
-        assert _await_id(proc, 2) is not None, "liaison_note never returned"
+        assert _await_id(replies, 2), f"liaison_note never returned: {log.read_text(errors='replace')}"
 
         # No handoff, no goodbye. Just death.
-        proc.send_signal(signalmod.SIGTERM)
-        proc.wait(timeout=20)
+        proc.send_signal(signal.SIGTERM)
+        proc.wait(timeout=CHILD_TIMEOUT)
     finally:
         if proc.poll() is None:
             proc.kill()
-        for stream in (proc.stdin, proc.stdout, proc.stderr):
+        proc.wait()
+        pump.join(CHILD_TIMEOUT)
+        for stream in (proc.stdin, proc.stdout):
             try:
                 stream.close()
-            except Exception:
-                pass
+            except OSError:
+                pass  # flushing stdin into a dead child
 
     killed = Store("killed-ws", tmp_path)
     if sys.platform == "win32":
@@ -659,6 +683,34 @@ def test_a_killed_server_still_records_the_session(tmp_path):
 
     # And it reaches the next session rather than sitting in the log.
     assert "Settle via RTP" in build_brief(killed)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX signal delivery; Windows terminate runs no handler")
+def test_a_signal_that_does_not_interrupt_the_main_thread_still_closes_the_session(tmp_path):
+    """A SIGTERM can land without waking a main thread that is blocked in its event
+    loop. Signalling a side thread reproduces that on demand: the main thread
+    waits on a pipe nobody writes to, and must still close the session and die.
+    """
+    code = """
+import os, select, signal, sys, threading, time
+from liaison.autosave import SessionRecorder, install_exit_hooks
+from liaison.store import Store
+
+recorder = SessionRecorder(lambda: Store("signal-ws", sys.argv[1]))
+install_exit_hooks(recorder)
+recorder.record("liaison_note", title="Settle via RTP")
+
+def deliver_elsewhere():
+    time.sleep(0.5)  # lets the main thread block; the fixed code passes in either order
+    signal.pthread_kill(threading.get_ident(), signal.SIGTERM)
+
+threading.Thread(target=deliver_elsewhere, daemon=True).start()
+select.select([os.pipe()[0]], [], [])
+"""
+    out = subprocess.run([sys.executable, "-c", code, str(tmp_path)], capture_output=True, timeout=CHILD_TIMEOUT)
+    assert out.returncode == -signal.SIGTERM, out.stderr.decode(errors="replace")
+    ended = [e for e in Store("signal-ws", tmp_path).all() if e.kind == "boundary"]
+    assert len(ended) == 1 and "Settle via RTP" in ended[0].body
 
 
 def test_the_interval_keeps_the_checkpoint_current_without_any_tool_saying_so(store, monkeypatch):

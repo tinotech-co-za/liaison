@@ -37,6 +37,9 @@ liaison setup            # shows the plan; changes nothing
 liaison setup --apply    # makes the changes; config files that already exist are backed up first
 ```
 
+The backup sits next to the file, with `.liaison-bak-` and the time in its name. This includes files that a client's
+own command edits for setup, such as `~/.claude.json`.
+
 For each client it finds, setup does one of these:
 
 | Client | What `liaison setup --apply` does |
@@ -342,7 +345,11 @@ liaison setup --remove --apply    # unregisters the server, removes the hook and
 ```
 
 It removes only Liaison's own entries, leaves your other hooks and settings alone and backs up each config file it
-edits first. Then remove the program:
+edits first.
+
+OpenCode has no command to remove a server, so Liaison edits `opencode.json` or `opencode.jsonc` itself. If that file
+has comments or trailing commas, rewriting it would lose them. Setup leaves it alone and asks you to delete the
+`liaison` entry under `mcp` by hand. Then remove the program:
 
 ```bash
 pipx uninstall liaison-sync       # or: uv tool uninstall liaison-sync, or: pip uninstall liaison-sync

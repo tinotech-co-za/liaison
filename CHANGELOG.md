@@ -13,6 +13,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   takes it out. Grok also loads Claude Code's MCP servers, so before this a Grok session could record its notes as
   Claude Code. Grok transcripts are not captured yet. Checked against the Grok Build docs, not a running `grok`.
 
+### Fixed
+
+* Read back entries that contain Unicode line separators, and skip non-object lines and broken transcript links instead of failing.
+
 ## [0.3.4] - 2026-12-08
 
 ### Fixed

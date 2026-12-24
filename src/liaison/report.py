@@ -48,7 +48,7 @@ def _stores(base: Path) -> list[tuple[str, list[dict]]]:
         if not log.is_file():
             continue
         rows = []
-        for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
+        for line in log.read_text(encoding="utf-8", errors="replace").split("\n"):
             if line.strip():
                 try:
                     row = json.loads(line)

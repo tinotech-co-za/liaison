@@ -8,7 +8,8 @@ private route in [SECURITY.md](SECURITY.md) instead of opening an issue.
 
 ## Development setup
 
-You need Python 3.10 or newer and git.
+You need Python and git. Supported Python: 3.10 or newer; we test the oldest and the newest stable on every change, and every stable version in between.
+A Python version past its upstream end of life may be dropped from the minimum in a minor release, with a changelog note.
 
 ```bash
 git clone https://github.com/tinotech-co-za/liaison.git
@@ -61,10 +62,14 @@ Python 3.10 or newer; the tests for each Python version run in `python:3.X-slim`
 bash scripts/ci-local.sh            # everything
 bash scripts/ci-local.sh --fast     # everything except the fresh install test
 bash scripts/ci-local.sh --jobs lint,test --python 3.12
+bash scripts/ci-local.sh --prerelease  # also try the next Python pre-release
 ```
 
 * `--jobs LIST` picks stages from `lint,test,build,leak,smoke,fresh`.
-* `--python VERSION` limits the tests to that version; repeat it for more than one.
+* `--python VERSION` limits the tests to that version; repeat it for more than one. Without it, every stable version
+  from 3.10 to the newest is tested.
+* `--prerelease` also runs the tests on the next Python pre-release. A failure there is printed as `WARN` and does not
+  change the exit status. CI does the same in a non-blocking job.
 * `--fast` skips the fresh install test, which takes a few minutes.
 * `--repeat N` runs the selected stages N times and reports how many passed.
 * `--load` keeps the CPU busy during the run, to flush out timing flakes.

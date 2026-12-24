@@ -5,7 +5,9 @@ Windows; where they differ, the difference is noted.
 
 ## 1. Install
 
-You need Python 3.10 or newer. Install into an isolated environment so it never collides with anything else:
+Supported Python: 3.10 or newer; we test the oldest and the newest stable on every change, and every stable version in between.
+
+Install into an isolated environment so it never collides with anything else:
 
 ```bash
 pipx install liaison-sync        # or: uv tool install liaison-sync

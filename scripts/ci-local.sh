@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Run the jobs of .github/workflows/ci.yml on this machine, one stage per job.
 #
-#   scripts/ci-local.sh [--jobs LIST] [--python VERSION]... [--fast] [--repeat N] [--load]
+#   scripts/ci-local.sh [--jobs LIST] [--python VERSION]... [--prerelease] [--fast] [--repeat N] [--load]
 #
 #   --jobs LIST        comma separated stages: lint,test,build,leak,smoke,fresh (default: all)
-#   --python VERSION   test only this Python version; repeat for more (default: 3.10 to 3.13)
+#   --python VERSION   test only this Python version; repeat for more (default: every stable version)
+#   --prerelease       also test the next Python pre-release; a failure is a WARN and never fails the run
 #   --fast             skip the Fresh install stage, which takes a few minutes
 #   --repeat N         run the selected stages N times and report how many passed
 #   --load             keep one CPU burner per two cores running, to flush out timing flakes
@@ -23,6 +24,9 @@ set -euo pipefail
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 label="liaison-ci-local"
 all_jobs="lint,test,build,leak,smoke,fresh"
+# Keep in step with the test jobs in .github/workflows/ci.yml.
+stable_versions=(3.10 3.11 3.12 3.13 3.14 3.15)
+next_version="3.16"
 
 usage() {
   sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d;s/^# \{0,1\}//'
@@ -36,12 +40,14 @@ die() {
 jobs_list="$all_jobs"
 versions=()
 fast=0
+prerelease=0
 repeat=1
 load=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --jobs) jobs_list="${2:?--jobs needs a list}"; shift 2 ;;
     --python) versions+=("${2:?--python needs a version}"); shift 2 ;;
+    --prerelease) prerelease=1; shift ;;
     --fast) fast=1; shift ;;
     --repeat) repeat="${2:?--repeat needs a number}"; shift 2 ;;
     --load) load=1; shift ;;
@@ -49,7 +55,7 @@ while [ $# -gt 0 ]; do
     *) die "unknown argument: $1 (see --help)" ;;
   esac
 done
-[ "${#versions[@]}" -gt 0 ] || versions=(3.10 3.11 3.12 3.13)
+[ "${#versions[@]}" -gt 0 ] || versions=("${stable_versions[@]}")
 [[ "$repeat" =~ ^[1-9][0-9]*$ ]] || die "--repeat needs a positive number"
 for version in "${versions[@]}"; do
   [[ "$version" =~ ^3\.[0-9]+$ ]] || die "not a Python version: $version"
@@ -131,8 +137,9 @@ job_lint() {
   "$work/venv/bin/ruff" format --check .
 }
 
+# job_test VERSION [IMAGE_TAG]
 job_test() {
-  local version="$1"
+  local version="$1" tag="${2:-$1-slim}"
   copy_source "$work/src"
   if command -v uv >/dev/null 2>&1; then
     cd "$work/src"
@@ -141,11 +148,15 @@ job_test() {
     "$work/venv/bin/python" -m pytest
     return
   fi
-  docker image inspect "python:$version-slim" >/dev/null 2>&1 || docker pull -q "python:$version-slim"
+  # A pre-release tag moves with every new pre-release, so it is always pulled again.
+  case "$tag" in
+    *-rc-*) docker pull -q "python:$tag" ;;
+    *) docker image inspect "python:$tag" >/dev/null 2>&1 || docker pull -q "python:$tag" ;;
+  esac
   # git is added because CI runners have it and some tests are skipped without it. Root only
   # prepares the container; the install and the tests run as an ordinary user.
   docker run --rm --init --name "$label-$$-$version" --label "$label=$$" -v "$work/src":/src:ro \
-    "python:$version-slim" sh -c '
+    "python:$tag" sh -c '
       set -eu
       apt-get update -qq
       apt-get install -y -qq --no-install-recommends git >/dev/null
@@ -219,8 +230,12 @@ run_job() {
   if [ "$status" = 0 ]; then
     printf 'PASS  %s\n' "$name"
   else
-    failed=$((failed + 1))
-    printf 'FAIL  %s\n' "$name"
+    if [ "${non_blocking:-0}" = 1 ]; then
+      printf 'WARN  %s\n' "$name"
+    else
+      failed=$((failed + 1))
+      printf 'FAIL  %s\n' "$name"
+    fi
     echo "----- last 40 lines of $log (exit $status) -----"
     tail -n 40 "$log"
     echo "-----"
@@ -233,6 +248,10 @@ run_selected() {
     for version in "${versions[@]}"; do
       run_job "Test (Python $version, linux)" "test-$version" job_test "$version"
     done
+  fi
+  if [ "$prerelease" = 1 ]; then
+    non_blocking=1 run_job "Test (next Python pre-release, non-blocking)" test-prerelease \
+      job_test "$next_version" "$next_version-rc-slim"
   fi
   if selected build; then run_job "Build" build job_build; fi
   if selected leak; then run_job "Leak check" leak job_leak; fi

@@ -2,7 +2,7 @@
 
 [![CI on main](https://github.com/tinotech-co-za/liaison/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/tinotech-co-za/liaison/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush)
 [![PyPI](https://badge.fury.io/py/liaison-sync.svg)](https://pypi.org/project/liaison-sync/)
-[![Python versions](https://img.shields.io/pypi/pyversions/liaison-sync.svg)](https://pypi.org/project/liaison-sync/)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)](https://pypi.org/project/liaison-sync/)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](https://github.com/tinotech-co-za/liaison/blob/main/LICENSE)
 
 Hand a working session from one AI client to another without re-explaining the project.
@@ -53,7 +53,8 @@ finds, runs the health check and tells you what to restart. You can read what it
 ### Or do it yourself
 
 Install with any one of these. The distribution is called `liaison-sync`; it installs the `liaison` and `liaison-mcp`
-commands and the `liaison` Python package. Python 3.10 or newer.
+commands and the `liaison` Python package.
+Supported Python: 3.10 or newer; we test the oldest and the newest stable on every change, and every stable version in between.
 
 ```bash
 pipx install liaison-sync        # or:

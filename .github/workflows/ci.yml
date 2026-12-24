@@ -42,12 +42,34 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-        python-version: ["3.10", "3.11", "3.12", "3.13"]
+        # Every stable version from the minimum in pyproject.toml to the newest. Add new releases here
+        # (and to scripts/ci-local.sh and the pyproject.toml classifiers).
+        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14", "3.15"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install
+        run: python -m pip install -e ".[dev]"
+      - name: Pytest
+        run: python -m pytest
+
+  test-prerelease:
+    name: Test (next Python pre-release, non-blocking)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # An early warning only. continue-on-error on the job means a failure here never marks the run
+    # as failed, so it sends no failure email.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.16"
+          allow-prereleases: true
           cache: pip
           cache-dependency-path: pyproject.toml
       - name: Install

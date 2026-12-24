@@ -9,6 +9,7 @@ import asyncio
 import json
 import os
 import sys
+import threading
 import time
 from pathlib import Path
 from types import SimpleNamespace
@@ -40,7 +41,9 @@ def load(monkeypatch, tmp_path):
     """Load fake plugins into a fresh registry; plugins are on again for this test."""
     monkeypatch.delenv("LIAISON_NO_PLUGINS", raising=False)
     monkeypatch.setenv("LIAISON_AUTOSAVE", "off")
-    monkeypatch.setenv("LIAISON_PLUGIN_TIMEOUT", "0.3")
+    # Generous, so a loaded runner never abandons a handler that is meant to finish.
+    # Tests about the deadline set their own.
+    monkeypatch.setenv("LIAISON_PLUGIN_TIMEOUT", "30")
     plugins.reset()
     server._RECORDER = None
 
@@ -365,29 +368,72 @@ def test_notes_and_supersede_through_the_server_reach_the_hooks(load, tmp_path, 
     assert [k for k, _ in seen if k == "fact"] == ["fact", "fact"]
 
 
-def test_a_slow_bounded_handler_is_abandoned_at_the_deadline(load):
+@pytest.fixture
+def hang():
+    """A handler body that blocks until teardown. `finished` is set only if it ever returns."""
+    release, finished = threading.Event(), threading.Event()
+
+    def block(ctx):
+        release.wait(30)
+        finished.set()
+
+    yield SimpleNamespace(block=block, finished=finished)
+    release.set()
+
+
+def test_a_slow_bounded_handler_is_abandoned_at_the_deadline(load, hang, monkeypatch):
+    # The one wall-clock check: the ceiling is far above the deadline and far below the hang.
+    monkeypatch.setenv("LIAISON_PLUGIN_TIMEOUT", "0.3")
+
     def register(api):
-        api.on("status_lines", lambda ctx: time.sleep(30))
         api.on("status_lines", lambda ctx: "from the quick one")
+        api.on("status_lines", hang.block)
 
     load(ep("slow", register))
     started = time.monotonic()
     lines = plugins.emit_lines("status_lines", store=None)
     took = time.monotonic() - started
+    assert not hang.finished.is_set(), "emit waited for the handler to finish"
+    assert took < 10, f"waited {took:.1f}s for a 0.3s deadline"
     assert lines == ["from the quick one"]
-    assert took < 3, f"waited {took:.1f}s for a handler that never finishes"
     assert plugins.REGISTRY.records[0].total_failures == 1
+    assert "took too long and was abandoned" in log_text()
 
 
-def test_slow_handlers_wait_for_each_other_in_parallel_not_in_series(load):
+def test_bounded_handlers_run_in_parallel(load):
+    together = threading.Barrier(4, timeout=10)  # breaks if they run one after another
+
+    def meet(ctx):
+        together.wait()
+        return "met"
+
     def register(api):
         for _ in range(4):
-            api.on("status_lines", lambda ctx: time.sleep(30))
+            api.on("status_lines", meet)
+
+    load(ep("meet", register))
+    assert plugins.emit_lines("status_lines", store=None) == ["met"] * 4
+
+
+def test_slow_handlers_share_one_deadline_not_one_each(load, hang, monkeypatch):
+    now, waits = [100.0], []
+
+    class Thread(threading.Thread):
+        def join(self, timeout=None):  # spend the whole wait on a fake clock, instantly
+            waits.append(timeout)
+            now[0] += timeout
+
+    def register(api):
+        for _ in range(4):
+            api.on("status_lines", hang.block)
 
     load(ep("slow", register))
-    started = time.monotonic()
+    monkeypatch.setenv("LIAISON_PLUGIN_TIMEOUT", "0.3")
+    monkeypatch.setattr(plugins, "threading", SimpleNamespace(Thread=Thread, RLock=threading.RLock))
+    monkeypatch.setattr(plugins, "time", SimpleNamespace(monotonic=lambda: now[0], strftime=time.strftime))
     assert plugins.emit_lines("status_lines", store=None) == []
-    assert time.monotonic() - started < 1.0  # one 0.3s deadline, not four
+    assert waits == pytest.approx([0.3, 0, 0, 0])
+    assert plugins.REGISTRY.records[0].total_failures == 4
 
 
 def test_a_bounded_handler_that_raises_systemexit_is_contained(load):
@@ -438,13 +484,15 @@ def test_before_resume_adds_a_line_under_the_workspace_line(load, tmp_path, monk
     assert seen == {"agent": "codex", "focus": "topic", "conversation": ""}
 
 
-def test_a_hanging_before_resume_does_not_hang_the_client(load, tmp_path, monkeypatch):
+def test_a_hanging_before_resume_does_not_hang_the_client(load, hang, tmp_path, monkeypatch):
     monkeypatch.setenv("LIAISON_HOME", str(tmp_path))
     monkeypatch.setenv("LIAISON_WORKSPACE", "w")
-    load(ep("hang", lambda api: api.on("before_resume", lambda ctx: time.sleep(30))))
-    started = time.monotonic()
+    monkeypatch.setenv("LIAISON_PLUGIN_TIMEOUT", "0.3")
+    load(ep("hang", lambda api: api.on("before_resume", hang.block)))
     out = server.liaison_resume(agent="codex")
-    assert time.monotonic() - started < 5 and "Workspace `w`" in out
+    assert not hang.finished.is_set(), "resume waited for the hook to finish"
+    assert "Workspace `w`" in out
+    assert plugins.REGISTRY.records[0].total_failures == 1
 
 
 def test_server_start_and_stop_events_get_the_surface_and_a_store_factory(load, tmp_path, monkeypatch):

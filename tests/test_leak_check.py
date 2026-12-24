@@ -145,7 +145,9 @@ class Base(unittest.TestCase):
         return code, out.getvalue(), err.getvalue()
 
     def git(self, *args: str) -> str:
-        proc = subprocess.run(["git", "-C", str(self.root), *args], capture_output=True, text=True, check=True)
+        proc = subprocess.run(
+            ["git", "-C", str(self.root), *args], capture_output=True, text=True, check=True, timeout=120
+        )
         return proc.stdout
 
     def init_repo(self) -> None:

@@ -2660,7 +2660,13 @@ def test_two_processes_capturing_one_session_at_once_write_each_turn_once(tmp_pa
     )
     env = {**os.environ, "LIAISON_HOME": str(home)}
     procs = [subprocess.Popen([sys.executable, "-c", code, str(t)], env=env) for _ in range(6)]
-    assert [p.wait(timeout=120) for p in procs] == [0] * 6
+    try:
+        assert [p.wait(timeout=120) for p in procs] == [0] * 6
+    finally:
+        for p in procs:
+            if p.poll() is None:
+                p.kill()
+            p.wait()
     bodies = [e.body for e in Store("shared", root=home).all() if e.kind == "transcript"]
     assert len(bodies) == 120 and len(set(bodies)) == 120
 

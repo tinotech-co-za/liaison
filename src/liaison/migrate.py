@@ -31,7 +31,7 @@ def _read_entries(root: Path, workspace: str) -> list[Entry]:
     if not path.is_file():
         return []
     out: list[Entry] = []
-    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+    for line in path.read_text(encoding="utf-8", errors="replace").split("\n"):
         if not line.strip():
             continue
         try:

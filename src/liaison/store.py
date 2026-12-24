@@ -317,7 +317,9 @@ class Store:
         out: list[Entry] = []
         # errors="replace": one damaged byte must not make the whole log unreadable. The line it is in
         # fails to parse below and is skipped like any other corrupt line.
-        for line in self.log_path.read_text(encoding="utf-8", errors="replace").splitlines():
+        # Split on newlines only. splitlines() also breaks on U+2028 and friends, which sit unescaped inside
+        # JSON strings, and would cut such an entry in two.
+        for line in self.log_path.read_text(encoding="utf-8", errors="replace").split("\n"):
             line = line.strip()
             if not line:
                 continue

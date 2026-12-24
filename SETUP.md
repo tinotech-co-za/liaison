@@ -43,6 +43,7 @@ For each client it finds, setup does one of these:
 |---|---|
 | Claude Code | Runs `claude mcp add liaison --scope user ...` with the absolute path to `liaison-mcp`, and adds a Stop hook to `~/.claude/settings.json` so every turn is captured |
 | Codex | Appends an `[mcp_servers.liaison]` block to `~/.codex/config.toml` |
+| Grok Build | Appends an `[mcp_servers.liaison]` block to `~/.grok/config.toml` (`$GROK_HOME/config.toml` if `GROK_HOME` is set) |
 | OpenCode | Runs `opencode mcp add --global ...` |
 | Cursor, Gemini CLI | Nothing; configure these by hand (section 3) |
 | All of them | Installs a scheduled scan that runs `liaison capture --all` every two minutes: a launchd agent on macOS, a systemd user timer on Linux, or a scheduled task named `LiaisonCapture` on Windows. On Linux without systemd, it suggests a crontab line if `crontab` is available, or a manual capture command otherwise. |
@@ -136,6 +137,30 @@ env = { LIAISON_AGENT = "codex" }
 
 Note the underscore: Codex uses `mcp_servers`, while Claude Code, Cursor and Gemini CLI use `mcpServers`. Codex has no
 Stop hook that Liaison uses; its conversations are picked up by the scheduled scan.
+
+### Grok Build
+
+In `~/.grok/config.toml`, or `$GROK_HOME/config.toml` if you set `GROK_HOME`:
+
+```toml
+[mcp_servers.liaison]
+command = "/absolute/path/to/liaison-mcp"
+env = { LIAISON_AGENT = "grok" }
+```
+
+Add this entry even if Liaison is already set up for Claude Code. Grok also loads MCP servers from `~/.claude.json`,
+`.cursor/mcp.json` and `.mcp.json`. Without its own entry, Grok can start Liaison with Claude Code's
+`LIAISON_AGENT=claude-code`, and Grok's notes are then labelled as Claude Code's. A `config.toml` entry with the same
+name wins over those files. A `[mcp_servers.liaison]` table in a project's `.grok/config.toml` replaces the user one.
+
+`liaison setup` writes the file itself because `grok mcp add` documents no way to set an environment variable. If an
+`[mcp_servers.liaison]` table is already there, setup leaves it as it is, so check that it sets `LIAISON_AGENT`.
+
+Grok's notes and handoffs are written through the MCP tools. Automatic capture of Grok transcripts is not yet
+supported. This was checked against the [Grok Build MCP docs](https://docs.grok.com/build/features/mcp-servers) and
+[settings reference](https://docs.grok.com/build/settings/reference), not against a running `grok`.
+
+**Check:** `grok inspect` lists each MCP server and the file it came from.
 
 ### Cursor
 

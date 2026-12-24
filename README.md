@@ -18,6 +18,7 @@ different matter; see [Privacy](#privacy).
 ```
 Claude Code ─┐
 Codex       ─┤
+Grok Build  ─┤
 Cursor      ─┼─ MCP ─→  liaison  ─→  ~/.liaison/<project>/
 OpenCode    ─┤                       entries.jsonl   (append-only log)
 Gemini CLI  ─┘                       context/*.md    (readable copy of each entry)
@@ -27,7 +28,7 @@ Gemini CLI  ─┘                       context/*.md    (readable copy of each 
 
 ### Let your AI agent set it up
 
-Copy this prompt and paste it into Claude Code, Codex, Cursor, OpenCode or any agent that can run commands on your
+Copy this prompt and paste it into Claude Code, Codex, Grok Build, Cursor, OpenCode or any agent that can run commands on your
 machine:
 
 ```text
@@ -75,8 +76,8 @@ liaison setup --apply
 liaison doctor
 ```
 
-`liaison setup --apply` registers the MCP server with the clients it finds (Claude Code, Codex and OpenCode), adds a
-capture hook for Claude Code, and schedules a background scan every two minutes. Restart any client that was already
+`liaison setup --apply` registers the MCP server with the clients it finds (Claude Code, Codex, Grok Build and
+OpenCode), adds a capture hook for Claude Code, and schedules a background scan every two minutes. Restart any client that was already
 running. For Cursor and Gemini CLI, and for doing everything by hand, see [SETUP.md](https://github.com/tinotech-co-za/liaison/blob/main/SETUP.md).
 
 `liaison doctor` checks the two things that break silently: the MCP SDK version, and whether `liaison-mcp` is somewhere
@@ -116,11 +117,12 @@ saying "I am switching", or a rate-limit error the client shows you.
 |---|---|---|---|
 | Claude Code | yes | yes | JSONL transcripts under `~/.claude/projects/` (honours `CLAUDE_CONFIG_DIR`), plus a Stop hook |
 | Codex | yes | yes | JSONL rollouts under `~/.codex/sessions/` (honours `CODEX_HOME`) |
+| Grok Build | yes | no | MCP tools only; Grok transcripts are not captured yet |
 | Cursor | yes | yes | Cursor's local `state.vscdb` database, opened read-only |
 | OpenCode | yes | yes | OpenCode's local `opencode.db` database, opened read-only |
 | Gemini CLI | yes | no | MCP tools only; nothing is read from Gemini CLI |
 
-Any other MCP client can use the six tools; only the four above are captured. ChatGPT and claude.ai keep conversations
+Any other MCP client can use the six tools; only Claude Code, Codex, Cursor and OpenCode are captured. ChatGPT and claude.ai keep conversations
 on their own servers, so for those there is `liaison import`, which reads a data export you download yourself.
 
 Cursor and OpenCode store conversations in formats their makers do not document, so those two readers can break in a

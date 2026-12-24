@@ -219,6 +219,28 @@ def _claude_hook() -> Step:
     return Step(name, "todo", f"add a Stop hook running `{_stop_hook_command()}` to {path}", apply)
 
 
+# --- Codex and Grok Build: a TOML block -------------------------------------
+
+
+def _toml_block(agent: str) -> str:
+    return (
+        f"\n[mcp_servers.liaison]\ncommand = {json.dumps(str(_tool('liaison-mcp')))}\n"
+        f'env = {{ LIAISON_AGENT = "{agent}" }}\n'
+    )
+
+
+def _replace_text(path: Path, text: str) -> None:
+    """Write through a temp file, keeping the file's mode (it can hold tokens) and
+    any symlink that points at it."""
+    target = path.resolve()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp = target.with_name(target.name + ".tmp")
+    tmp.write_text(text, encoding="utf-8")
+    if target.exists():
+        shutil.copymode(target, tmp)
+    os.replace(tmp, target)
+
+
 # --- Codex ------------------------------------------------------------------
 
 
@@ -231,14 +253,38 @@ def _codex() -> Step:
     if "[mcp_servers.liaison]" in text:
         return Step(name, "done", "already in config.toml")
 
-    block = (
-        f"\n[mcp_servers.liaison]\ncommand = {json.dumps(str(_tool('liaison-mcp')))}\n"
-        'env = { LIAISON_AGENT = "codex" }\n'
-    )
+    block = _toml_block("codex")
 
     def apply() -> str:
         backup = _backup(cfg)
         cfg.write_text(text.rstrip("\n") + "\n" + block, encoding="utf-8")
+        return f"appended to {cfg}" + (f" (backup: {backup.name})" if backup else "")
+
+    return Step(name, "todo", f"append [mcp_servers.liaison] to {cfg}", apply)
+
+
+# --- Grok Build -------------------------------------------------------------
+# `grok mcp add` documents no way to set an environment variable, so the entry is
+# written directly. Grok also loads ~/.claude.json, so without a native entry its
+# notes would carry Claude Code's LIAISON_AGENT. config.toml wins over that file.
+
+
+def _grok_dir() -> Path:
+    return Path(os.environ.get("GROK_HOME") or Path.home() / ".grok")
+
+
+def _grok() -> Step:
+    name = "Grok Build: register the MCP server"
+    if not (shutil.which("grok") or _grok_dir().is_dir()):
+        return Step(name, "blocked", f"`grok` is not on PATH and {_grok_dir()} does not exist; skip this client.")
+    cfg = _grok_dir() / "config.toml"
+    if cfg.exists() and "[mcp_servers.liaison]" in cfg.read_text(encoding="utf-8"):
+        return Step(name, "done", "already in config.toml")
+
+    def apply() -> str:
+        text = cfg.read_text(encoding="utf-8") if cfg.exists() else ""
+        backup = _backup(cfg)
+        _replace_text(cfg, text.rstrip("\n") + "\n" + _toml_block("grok"))
         return f"appended to {cfg}" + (f" (backup: {backup.name})" if backup else "")
 
     return Step(name, "todo", f"append [mcp_servers.liaison] to {cfg}", apply)
@@ -376,7 +422,8 @@ def _default_run(cmd: list[str]):
 
 
 def build_plan(run: Callable = _default_run) -> list[Step]:
-    return [_claude_mcp(run), _claude_hook(), _codex(), _opencode_mcp(run), _scheduled_scan(run)]
+    steps = [_claude_mcp(run), _claude_hook(), _codex(), _grok()]
+    return [*steps, _opencode_mcp(run), _scheduled_scan(run)]
 
 
 def execute(steps: list[Step]) -> list[tuple[Step, str, bool]]:
@@ -456,7 +503,7 @@ def _remove_claude_hook() -> Step:
     return Step(name, "todo", f"remove liaison's Stop hook from {path}; your other hooks stay", apply)
 
 
-def _strip_codex_block(text: str) -> str:
+def _strip_toml_block(text: str) -> str:
     """Drop [mcp_servers.liaison] and any sub-tables, leaving every other line alone."""
     out, skipping = [], False
     for line in text.splitlines(keepends=True):
@@ -476,7 +523,21 @@ def _remove_codex() -> Step:
 
     def apply() -> str:
         backup = _backup(cfg)
-        cfg.write_text(_strip_codex_block(cfg.read_text(encoding="utf-8")), encoding="utf-8")
+        cfg.write_text(_strip_toml_block(cfg.read_text(encoding="utf-8")), encoding="utf-8")
+        return f"removed from {cfg}" + (f" (backup: {backup.name})" if backup else "")
+
+    return Step(name, "todo", f"remove [mcp_servers.liaison] from {cfg}; the rest of the file stays", apply)
+
+
+def _remove_grok() -> Step:
+    name = "Grok Build: remove the MCP server"
+    cfg = _grok_dir() / "config.toml"
+    if not cfg.exists() or "[mcp_servers.liaison" not in cfg.read_text(encoding="utf-8"):
+        return Step(name, "done", "not configured")
+
+    def apply() -> str:
+        backup = _backup(cfg)
+        _replace_text(cfg, _strip_toml_block(cfg.read_text(encoding="utf-8")))
         return f"removed from {cfg}" + (f" (backup: {backup.name})" if backup else "")
 
     return Step(name, "todo", f"remove [mcp_servers.liaison] from {cfg}; the rest of the file stays", apply)
@@ -555,4 +616,5 @@ def _remove_scan(run: Callable) -> Step:
 
 
 def build_removal_plan(run: Callable = _default_run) -> list[Step]:
-    return [_remove_claude_mcp(run), _remove_claude_hook(), _remove_codex(), _remove_opencode(), _remove_scan(run)]
+    steps = [_remove_claude_mcp(run), _remove_claude_hook(), _remove_codex(), _remove_grok()]
+    return [*steps, _remove_opencode(), _remove_scan(run)]

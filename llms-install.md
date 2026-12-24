@@ -26,7 +26,7 @@ uv --version             # optional
 liaison --version        # if it prints 0.3 or newer, Liaison is already installed; skip to step 3
 ```
 
-Also note which AI clients are installed (`claude`, `codex`, `opencode`, Cursor, Gemini CLI) and which one you are.
+Also note which AI clients are installed (`claude`, `codex`, `grok`, `opencode`, Cursor, Gemini CLI) and which one you are.
 
 ## 2. Install the package
 
@@ -80,7 +80,8 @@ Read the `--apply` output line by line, one line per step:
 * `[~]` or `[!]` means the step did **not** happen. Do not assume success. Typical causes: `[~]` on the scheduled
   scan when the machine has no `systemctl`. Setup suggests a crontab line if `crontab` is available, or a manual
   capture command otherwise. `[!]` can appear when a client command or config folder is missing (`claude` or
-  `opencode` is missing from `PATH`, or there is no `~/.codex`). A failed step shows the error beneath it.
+  `opencode` is missing from `PATH`, there is no `~/.codex`, or neither `grok` nor `~/.grok` is found). A failed step
+  shows the error beneath it.
 * A `[!]` for a client that is simply not installed is not an error. Report it as "client not installed, skipped".
 * For any other `[~]` or `[!]` line, try the fix in scope. If a step still cannot be applied, leave it.
 
@@ -100,7 +101,7 @@ project marker, it exits 1 with "workspace could not be resolved from the curren
 and is **not** an install failure: change into a project folder and run it again, and do not report a failure unless
 it still does not end with "OK" there.
 
-`liaison setup` handles Claude Code, Codex and OpenCode. For Cursor and Gemini CLI, add the MCP server by hand
+`liaison setup` handles Claude Code, Codex, Grok Build and OpenCode. For Cursor and Gemini CLI, add the MCP server by hand
 following https://github.com/tinotech-co-za/liaison/blob/main/SETUP.md (Cursor: `~/.cursor/mcp.json`; Gemini CLI:
 `~/.gemini/settings.json`, key `mcpServers`, command `liaison-mcp`, env `LIAISON_AGENT` set to the client's name).
 Only do this for clients the user actually has, and show them the entry you added.

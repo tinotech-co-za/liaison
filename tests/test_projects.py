@@ -10,6 +10,8 @@ from __future__ import annotations
 import pytest
 
 from liaison import migrate, registry
+from liaison.capture import set_capture_excluded, store_for_capture
+from liaison.cli import main
 from liaison.report import render, store_report
 from liaison.schema import Entry
 from liaison.store import Store, resolve_workspace
@@ -143,3 +145,141 @@ def test_duplicate_and_stale_state_counts(tmp_path, monkeypatch):
     report = store_report(base)
     assert report["duplicate_kind_title"] == 1
     assert report["current_states"] == 2
+
+
+# --- pinned folders ----------------------------------------------------------
+
+
+def _two_folders(tmp_path):
+    first, second = tmp_path / "alpha", tmp_path / "beta"
+    first.mkdir()
+    second.mkdir()
+    return first, second
+
+
+def test_pinning_dot_pins_only_that_folder(tmp_path, monkeypatch, capsys):
+    _isolated(tmp_path, monkeypatch)
+    alpha, beta = _two_folders(tmp_path)
+    monkeypatch.chdir(alpha)
+    assert main(["projects", "path", ".", "alpha-proj"]) == 0
+    assert f"`{alpha.resolve()}` now resolves to `alpha-proj`." in capsys.readouterr().out
+    assert registry.load()["paths"] == {str(alpha.resolve()): "alpha-proj"}
+    assert resolve_workspace().name == "alpha-proj"
+    monkeypatch.chdir(beta)
+    assert resolve_workspace().name == "beta"
+
+
+def test_a_relative_entry_already_in_the_registry_matches_nowhere(tmp_path, monkeypatch):
+    _isolated(tmp_path, monkeypatch)
+    alpha, _ = _two_folders(tmp_path)
+    registry.save({"paths": {".": "alpha-proj", "alpha": "alpha-proj"}})
+    for folder in (alpha, tmp_path):
+        monkeypatch.chdir(folder)
+        assert resolve_workspace().source != "registry"
+
+
+def test_unlink_path_removes_a_pin_however_it_was_written(tmp_path, monkeypatch, capsys):
+    _isolated(tmp_path, monkeypatch)
+    alpha, _ = _two_folders(tmp_path)
+    monkeypatch.chdir(alpha)
+    registry.link_path(alpha, "alpha-proj")
+    assert main(["projects", "unlink-path", "."]) == 0
+    assert f"`{alpha.resolve()}`" in capsys.readouterr().out
+    assert registry.load()["paths"] == {}
+    # An old relative entry can still be cleared by typing it again.
+    registry.save({"paths": {".": "alpha-proj"}})
+    registry.unlink_path(".")
+    assert registry.load()["paths"] == {}
+
+
+# --- linked names ------------------------------------------------------------
+
+
+def _project(tmp_path, name):
+    folder = tmp_path / name
+    (folder / ".git").mkdir(parents=True)
+    return folder
+
+
+def test_a_linked_name_applies_to_the_folder(tmp_path, monkeypatch):
+    _isolated(tmp_path, monkeypatch)
+    folder = _project(tmp_path, "my-app-v2")
+    registry.register_alias("my-app-v2", "my-app")
+    resolved = resolve_workspace(folder)
+    assert (resolved.name, resolved.source) == ("my-app", "project")
+    monkeypatch.chdir(folder)
+    assert Store().workspace == "my-app"
+
+
+@pytest.mark.parametrize("how", ["cwd", "worktree", "marker", "registry", "env", "flag"])
+def test_a_linked_name_applies_however_the_name_was_found(how, tmp_path, monkeypatch, capsys):
+    _isolated(tmp_path, monkeypatch)
+    registry.register_alias("old-name", "new-name")
+    folder = tmp_path / "plain"
+    args = ["status"]
+    if how == "cwd":
+        folder = tmp_path / "old-name"
+    elif how == "worktree":
+        folder = tmp_path / "home" / ".t3" / "worktrees" / "old-name" / "thread"
+    folder.mkdir(parents=True)
+    if how == "marker":
+        (folder / ".liaison-workspace").write_text("old-name\n")
+    elif how == "registry":
+        registry.link_path(folder, "old-name")
+    elif how == "env":
+        monkeypatch.setenv("LIAISON_WORKSPACE", "old-name")
+    elif how == "flag":
+        args = ["--workspace", "old-name", "status"]
+    monkeypatch.chdir(folder)
+    assert main(args) == 0
+    assert "workspace: new-name " in capsys.readouterr().out
+
+
+def test_linked_names_follow_a_chain(tmp_path, monkeypatch):
+    _isolated(tmp_path, monkeypatch)
+    registry.register_alias("first", "second")
+    registry.register_alias("second", "third")
+    assert registry.canonical("first") == "third"
+    Store("first").append(Entry(workspace="first", kind="fact", title="kept"))
+    assert [(r["source"], r["target"]) for r in migrate.plan()] == [("first", "third")]
+
+
+def test_linking_the_other_way_round_replaces_the_old_link(tmp_path, monkeypatch):
+    _isolated(tmp_path, monkeypatch)
+    registry.register_alias("one", "two")
+    registry.register_alias("two", "three")
+    registry.register_alias("three", "one")
+    assert [registry.canonical(n) for n in ("one", "two", "three")] == ["one", "one", "one"]
+
+
+def test_a_hand_written_alias_loop_changes_nothing(tmp_path, monkeypatch):
+    _isolated(tmp_path, monkeypatch)
+    registry.save({"aliases": {"one": "two", "two": "one"}})
+    assert registry.canonical("one") == "one"
+    assert registry.canonical("two") == "two"
+
+
+def test_a_target_spelled_like_its_alias_is_not_a_loop(tmp_path, monkeypatch):
+    _isolated(tmp_path, monkeypatch)
+    registry.register_alias("My App", "my-app")
+    assert registry.canonical("my_app") == "my-app"
+    assert registry.canonical("my-app") == "my-app"
+
+
+def test_names_without_letters_or_digits_do_not_match_each_other(tmp_path, monkeypatch):
+    _isolated(tmp_path, monkeypatch)
+    registry.register_alias("\u4e2d\u6587", "somewhere")
+    assert registry.canonical("\u65e5\u672c") == "\u65e5\u672c"
+
+
+# --- linked names and capture exclusions -------------------------------------
+
+
+def test_linking_an_excluded_project_does_not_switch_capture_back_on(tmp_path, monkeypatch):
+    _isolated(tmp_path, monkeypatch)
+    set_capture_excluded("my-app-v2", True)
+    registry.register_alias("my-app-v2", "my-app")
+    folder = _project(tmp_path, "my-app-v2")
+    assert store_for_capture(resolve_workspace(folder).name) is None
+    set_capture_excluded("my-app", False)
+    assert store_for_capture("my-app") is not None

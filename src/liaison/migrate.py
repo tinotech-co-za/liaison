@@ -52,8 +52,8 @@ def store_names(root: str | os.PathLike | None = None) -> list[str]:
 
 
 def _alias_mapping(names: list[str], root: str | os.PathLike | None = None) -> dict[str, str]:
-    aliases = registry.load(root)["aliases"]
-    return {name: aliases[name.lower()] for name in names if name.lower() in aliases and aliases[name.lower()] != name}
+    targets = {name: registry.canonical(name, root) for name in names}
+    return {name: target for name, target in targets.items() if target and target != name}
 
 
 # --- planning and applying ----------------------------------------------------

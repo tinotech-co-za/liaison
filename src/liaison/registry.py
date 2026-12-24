@@ -59,23 +59,43 @@ def _fold(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "", (text or "").lower())
 
 
+def _key(name: str) -> str:
+    """How two spellings are compared. A name with no letters or digits to fold stays as it is."""
+    return _fold(name) or name.lower()
+
+
+def _alias_for(name: str, aliases: dict[str, str]) -> str | None:
+    """The registered alias that `name` is a spelling of, if any."""
+    if name.lower() in aliases:
+        return name.lower()
+    wanted = _key(name)
+    return next((alias for alias in aliases if _key(alias) == wanted), None)
+
+
 def canonical(name: str, root: str | os.PathLike | None = None) -> str:
     """The canonical workspace name for an alias, or the name itself.
 
     Matching ignores case, spaces and punctuation, so an alias typed the way a
     person says it ("Site Quality Hill-Climb") finds a name written another way.
+    Links are followed to their end. Links that go round in a circle, which only
+    a hand-edited file can hold, name no canonical store, so the name is kept.
     """
     name = (name or "").strip()
     if not name:
         return ""
     aliases = load(root)["aliases"]
-    if name.lower() in aliases:
-        return aliases[name.lower()]
-    wanted = _fold(name)
-    for alias, workspace in aliases.items():
-        if _fold(alias) == wanted:
-            return workspace
-    return name
+    current, seen = name, {_key(name)}
+    while (alias := _alias_for(current, aliases)) is not None:
+        target = aliases[alias]
+        if not target:
+            break
+        if _key(target) == _key(current):  # only the spelling differs
+            return target
+        if _key(target) in seen:
+            return name
+        seen.add(_key(target))
+        current = target
+    return current
 
 
 def register_alias(alias: str, workspace: str, root: str | os.PathLike | None = None) -> dict:
@@ -83,7 +103,20 @@ def register_alias(alias: str, workspace: str, root: str | os.PathLike | None = 
     if not alias or not workspace:
         raise ValueError("alias and workspace are both required")
     data = load(root)
-    data["aliases"][alias.lower()] = workspace
+    aliases = data["aliases"]
+    # The newest link wins. If the target already leads back to this alias, the target stops being
+    # an alias itself, so that it is where every name in the old loop now ends up.
+    first = _alias_for(workspace, aliases)
+    current, seen = workspace, set()
+    while (older := _alias_for(current, aliases)) is not None and older not in seen:
+        seen.add(older)
+        current = aliases[older]
+        if _key(current) == _key(alias):
+            del aliases[first]
+            break
+    for older in [a for a in aliases if _key(a) == _key(alias)]:
+        del aliases[older]
+    aliases[alias.lower()] = workspace
     return save(data, root)
 
 
@@ -93,19 +126,33 @@ def unregister_alias(alias: str, root: str | os.PathLike | None = None) -> dict:
     return save(data, root)
 
 
+def resolve_path(path: str | os.PathLike) -> str:
+    """The absolute form of a folder, which is what the registry stores."""
+    return str(Path(path).expanduser().resolve())
+
+
+def _drop_path(paths: dict[str, str], path: str | os.PathLike) -> None:
+    """Remove every pin for `path`: as typed, and any absolute spelling of the same folder."""
+    typed, resolved = str(Path(path).expanduser()), resolve_path(path)
+    for raw in list(paths):
+        if raw in (typed, resolved) or (Path(raw).expanduser().is_absolute() and resolve_path(raw) == resolved):
+            del paths[raw]
+
+
 def link_path(path: str | os.PathLike, workspace: str, root: str | os.PathLike | None = None) -> dict:
     """Pin a directory to a workspace, for the cases no marker can cover."""
-    path, workspace = str(Path(path).expanduser()), (workspace or "").strip()
+    workspace = (workspace or "").strip()
     if not workspace:
         raise ValueError("workspace is required")
     data = load(root)
-    data["paths"][path] = workspace
+    _drop_path(data["paths"], path)
+    data["paths"][resolve_path(path)] = workspace
     return save(data, root)
 
 
 def unlink_path(path: str | os.PathLike, root: str | os.PathLike | None = None) -> dict:
     data = load(root)
-    data["paths"].pop(str(Path(path).expanduser()), None)
+    _drop_path(data["paths"], path)
     return save(data, root)
 
 
@@ -114,6 +161,9 @@ def path_workspace(path: str | os.PathLike, root: str | os.PathLike | None = Non
     target = Path(path).expanduser().resolve()
     best, best_len = "", -1
     for raw, name in load(root)["paths"].items():
+        # A relative entry would mean a different folder wherever it is read from.
+        if not Path(raw).expanduser().is_absolute():
+            continue
         try:
             base = Path(raw).expanduser().resolve()
         except OSError:

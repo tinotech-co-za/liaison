@@ -33,6 +33,7 @@ from collections.abc import Iterable
 from datetime import datetime, timezone
 from pathlib import Path
 
+from . import registry
 from .schema import Entry, Provenance
 from .store import Store, default_root, workspace_id
 
@@ -387,7 +388,10 @@ def excluded_workspaces() -> set[str]:
 
 def set_capture_excluded(workspace: str, on: bool) -> set[str]:
     names = excluded_workspaces()
-    names.add(workspace) if on else names.discard(workspace)
+    if on:
+        names.add(workspace)
+    else:
+        names -= {name for name in names if registry.canonical(name) == registry.canonical(workspace)}
     path = _exclude_file()
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
@@ -396,10 +400,16 @@ def set_capture_excluded(workspace: str, on: bool) -> set[str]:
     return names
 
 
+def is_excluded(workspace: str) -> bool:
+    """Linked names are one project, so excluding any of them excludes it."""
+    wanted = registry.canonical(workspace)
+    return any(registry.canonical(name) == wanted for name in excluded_workspaces())
+
+
 def store_for_capture(workspace: str) -> Store | None:
     """The store to capture into, or None if that project is excluded. The check comes
     first so an excluded project's directory is never created or opened."""
-    if workspace in excluded_workspaces():
+    if is_excluded(workspace):
         return None
     return Store(workspace)
 
@@ -677,7 +687,7 @@ def _write_group(
     honour_exclusions: bool = True,
 ) -> list[Entry]:
     # A chat import names its destination on purpose; everything automatic honours the list.
-    if honour_exclusions and store.workspace in excluded_workspaces():
+    if honour_exclusions and is_excluded(store.workspace):
         return []
     # Automated clients write machine prompts, not the person's context.
     if (agent or "").strip().lower() in skipped_agents():

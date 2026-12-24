@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+* Pin only the named folder with `liaison projects path` when given a relative path such as `.`, and file new notes under the linked project after `liaison projects link`. Run `liaison projects migrate --apply` to bring earlier notes across.
 * `liaison setup` now does what the docs say. It backs up the Claude Code and OpenCode config files before their
   commands edit them, adds no Claude Code hook where Claude Code is absent, and `--remove` handles `opencode.jsonc`.
   `liaison doctor` also warns about installs in `.venvs` and Windows virtualenvs.

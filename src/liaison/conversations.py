@@ -33,6 +33,7 @@ _CLIENT_NAMES = {
     "claude": "Claude",
     "claude.ai": "Claude",
     "gemini-cli": "Gemini",
+    "grok": "Grok Build",
     "opencode": "OpenCode",
     "claude-ai": "Claude",
 }

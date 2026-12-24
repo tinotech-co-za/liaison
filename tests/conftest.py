@@ -27,6 +27,7 @@ def _isolated_machine(tmp_path_factory, monkeypatch):
     monkeypatch.setenv("LIAISON_HOME", str(home / ".liaison"))
     for name in (
         "CODEX_HOME",
+        "GROK_HOME",
         "CLAUDE_CONFIG_DIR",
         "LIAISON_WORKSPACE",
         "LIAISON_AGENT",

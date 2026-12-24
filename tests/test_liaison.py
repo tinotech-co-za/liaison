@@ -1761,7 +1761,8 @@ def test_setup_plan_changes_nothing(machine):
     from liaison.setup import build_plan
 
     steps = build_plan(run)
-    assert [s.state for s in steps if "Scheduled" not in s.name and "OpenCode" not in s.name] == [
+    absent = ("Scheduled", "OpenCode", "Grok")
+    assert [s.state for s in steps if not s.name.startswith(absent)] == [
         "todo",
         "todo",
         "todo",
@@ -1797,7 +1798,7 @@ def test_setup_is_idempotent(machine):
     execute(build_plan(run))
     (home / ".claude.json").write_text(json.dumps({"mcpServers": {"liaison": {}}}))
     second = build_plan(run)
-    assert all(s.state in ("done", "manual") or s.name.startswith("OpenCode") for s in second), [
+    assert all(s.state in ("done", "manual") or s.name.startswith(("OpenCode", "Grok")) for s in second), [
         (s.name, s.state) for s in second
     ]
     before = (home / ".claude" / "settings.json").read_text()
@@ -1958,6 +1959,116 @@ def test_remove_removes_the_launchd_agent(machine, monkeypatch):
     assert plist.exists()
     next(s for s in setup.build_removal_plan(run) if "Scheduled" in s.name).apply()
     assert not plist.exists() and any(c[:2] == ["launchctl", "unload"] for c in calls)
+
+
+# --- liaison setup: Grok Build ---------------------------------------------
+
+
+@pytest.fixture
+def grok(machine, monkeypatch):
+    """The fake home above, plus Grok Build's config directory."""
+    home, run, _ = machine
+    monkeypatch.setattr("liaison.setup._tool", lambda name: f"/opt/liaison/bin/{name}")
+    (home / ".grok").mkdir()
+    return home, run, home / ".grok" / "config.toml"
+
+
+_GROK_EXISTING = """model = "grok-build"
+
+[mcp_servers.other]
+command = "/bin/other"
+env = { KEY = "value" }
+
+[ui]
+theme = "dark"
+"""
+
+
+def test_setup_plan_shows_grok_only_when_it_is_detected(machine, monkeypatch):
+    home, run, _ = machine
+    import liaison.setup as setup
+
+    absent = _by_name(setup.build_plan(run), "Grok")
+    assert absent.state == "blocked" and absent.apply is None
+    # The binary alone is enough, and so is the config directory alone.
+    monkeypatch.setattr(setup.shutil, "which", lambda n: "/usr/local/bin/grok" if n == "grok" else None)
+    assert _by_name(setup.build_plan(run), "Grok").state == "todo"
+    monkeypatch.setattr(setup.shutil, "which", lambda n: None)
+    (home / ".grok").mkdir()
+    assert _by_name(setup.build_plan(run), "Grok").state == "todo"
+    assert not (home / ".grok" / "config.toml").exists()  # a plan writes nothing
+
+
+def test_setup_writes_a_grok_entry_that_parses(grok):
+    tomllib = pytest.importorskip("tomllib")  # Python 3.11+ has the parser
+    _, run, cfg = grok
+    from liaison.setup import build_plan
+
+    _by_name(build_plan(run), "Grok").apply()
+    assert tomllib.loads(cfg.read_text(encoding="utf-8"))["mcp_servers"]["liaison"] == {
+        "command": "/opt/liaison/bin/liaison-mcp",
+        "env": {"LIAISON_AGENT": "grok"},
+    }
+
+
+def test_setup_grok_keeps_the_rest_of_the_config_and_runs_once(grok):
+    _, run, cfg = grok
+    cfg.write_text(_GROK_EXISTING)
+    cfg.chmod(0o600)
+    mode = cfg.stat().st_mode
+    from liaison.setup import build_plan
+
+    _by_name(build_plan(run), "Grok").apply()
+    written = cfg.read_text()
+    assert written.startswith(_GROK_EXISTING) and written.count("[mcp_servers.liaison]") == 1
+    assert cfg.stat().st_mode == mode  # it can hold tokens; do not widen it
+    again = _by_name(build_plan(run), "Grok")
+    assert again.state == "done" and again.apply is None
+    backups = list(cfg.parent.glob("config.toml.liaison-bak-*"))
+    assert len(backups) == 1 and backups[0].read_text() == _GROK_EXISTING
+    assert not list(cfg.parent.glob("*.tmp"))
+
+
+def test_setup_grok_writes_through_a_symlinked_config(grok, tmp_path):
+    _, run, cfg = grok
+    real = tmp_path / "dotfiles.toml"
+    real.write_text(_GROK_EXISTING)
+    try:
+        cfg.symlink_to(real)
+    except OSError:
+        pytest.skip("symlinks are not available here")
+    from liaison.setup import build_plan
+
+    _by_name(build_plan(run), "Grok").apply()
+    assert cfg.is_symlink() and "[mcp_servers.liaison]" in real.read_text()
+
+
+def test_setup_honours_grok_home(machine, monkeypatch, tmp_path):
+    home, run, _ = machine
+    moved = tmp_path / "moved-grok"
+    moved.mkdir()
+    monkeypatch.setenv("GROK_HOME", str(moved))
+    from liaison.setup import build_plan
+
+    _by_name(build_plan(run), "Grok").apply()
+    assert 'LIAISON_AGENT = "grok"' in (moved / "config.toml").read_text()
+    assert not (home / ".grok").exists()
+
+
+def test_remove_strips_only_the_grok_entry_and_backs_up(grok):
+    _, run, cfg = grok
+    cfg.write_text(_GROK_EXISTING)
+    from liaison.setup import build_plan, build_removal_plan
+
+    _by_name(build_plan(run), "Grok").apply()
+    for backup in cfg.parent.glob("config.toml.liaison-bak-*"):
+        backup.unlink()
+    installed = cfg.read_text()
+    _by_name(build_removal_plan(run), "Grok").apply()
+    assert cfg.read_text() == _GROK_EXISTING
+    backups = list(cfg.parent.glob("config.toml.liaison-bak-*"))
+    assert len(backups) == 1 and backups[0].read_text() == installed
+    assert _by_name(build_removal_plan(run), "Grok").state == "done"
 
 
 def test_version_is_one_number_everywhere():

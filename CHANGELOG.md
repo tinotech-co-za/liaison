@@ -7,6 +7,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+* Pin only the named folder with `liaison projects path` when given a relative path such as `.`, and file new notes under the linked project after `liaison projects link`. Run `liaison projects migrate --apply` to bring earlier notes across.
+
 ## [0.3.4] - 2026-12-08
 
 ### Fixed

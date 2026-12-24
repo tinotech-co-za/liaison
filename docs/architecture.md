@@ -92,7 +92,8 @@ order, the first statement wins:
 
 The walk stops at your home directory and at the filesystem root without treating either as a project. A client launched
 from there gets the workspace `default`, and the brief says so, rather than quietly mixing every project together.
-`liaison projects link ALIAS WORKSPACE` makes two names mean one project, and `liaison projects migrate` plans a merge of
+`liaison projects link ALIAS WORKSPACE` makes two names mean one project. The name found above, or given with
+`--workspace`, is replaced by the one it is linked to. `liaison projects migrate` plans a merge of
 stores that were split by an earlier mismatch; it copies and never deletes.
 
 ## The MCP server

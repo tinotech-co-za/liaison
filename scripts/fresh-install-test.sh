@@ -68,11 +68,32 @@ for tool in docker git tar; do
 done
 docker info >/dev/null 2>&1 || { echo "fresh-install-test: cannot reach the Docker daemon" >&2; exit 2; }
 
+# `retry CMD...` for steps that reach the network: three attempts, output hidden unless all fail,
+# the last exit status kept. POSIX sh, because the containers run the same text.
+retry_sh='
+retry() {
+  attempt=1
+  retry_log="$(mktemp)"
+  while :; do
+    if "$@" >"$retry_log" 2>&1; then rm -f "$retry_log"; return 0; else status=$?; fi
+    if [ "$attempt" -ge 3 ]; then break; fi
+    echo "fresh-install-test: attempt $attempt failed (exit $status), retrying: $*" >&2
+    sleep $((attempt * 5))
+    attempt=$((attempt + 1))
+  done
+  echo "fresh-install-test: failed after $attempt attempts (exit $status): $*" >&2
+  cat "$retry_log" >&2
+  rm -f "$retry_log"
+  return "$status"
+}
+'
+eval "$retry_sh"
+
 mkdir -p "$report_dir/logs"
 report_dir="$(cd "$report_dir" && pwd)"
 work="$(mktemp -d "${TMPDIR:-/tmp}/liaison-fresh-install.XXXXXX")"
 mkdir -p "$work/dist" "$work/driver"
-docker image inspect "$builder_image" >/dev/null 2>&1 || docker pull -q "$builder_image" >/dev/null
+docker image inspect "$builder_image" >/dev/null 2>&1 || retry docker pull -q "$builder_image"
 
 cleanup() {
   local status=$?
@@ -118,12 +139,13 @@ else
     done | tar --null --files-from=- -cf - | tar -xf - -C "$work/src"
   )
   builder="liaison-fresh-install-build-$run_id"
-  docker run --name "$builder" --label "$label=$run_id" -v "$work/src":/src:ro "$builder_image" sh -c '
+  docker run --name "$builder" --label "$label=$run_id" -v "$work/src":/src:ro "$builder_image" sh -c "$retry_sh"'
     set -eu
     cp -R /src /tmp/build-src
     cd /tmp/build-src
-    python -m pip install -q --disable-pip-version-check --root-user-action=ignore build
-    python -m build --outdir /tmp/out . >/tmp/build.log 2>&1 || { cat /tmp/build.log; exit 1; }
+    retry python -m pip install -q --disable-pip-version-check --root-user-action=ignore build
+    # The isolated build downloads the build backend, so it is retried too.
+    retry python -m build --outdir /tmp/out .
     ls /tmp/out
   '
   docker cp "$builder:/tmp/out/." "$work/dist/"
@@ -144,12 +166,16 @@ readme_found="${readme_found#|}"
 # --- one container per image ------------------------------------------------------------------
 # Runs as root only long enough to install Python on images that lack it and to create an
 # ordinary user; the driver itself runs as that user.
-prep='
+prep="$retry_sh"'
 set -eu
+# Update and install are retried together: a failed update only shows up as a failed install.
+apt_python() {
+  apt-get -o Acquire::Retries=3 update -qq &&
+    apt-get -o Acquire::Retries=3 install -y -qq --no-install-recommends python3 python3-venv python3-pip
+}
 if ! command -v python3 >/dev/null 2>&1; then
   export DEBIAN_FRONTEND=noninteractive
-  apt-get update -qq >/dev/null
-  apt-get install -y -qq --no-install-recommends python3 python3-venv python3-pip >/dev/null
+  retry apt_python
 fi
 useradd --create-home --shell /bin/bash user
 exec runuser -u user -- env HOME=/home/user USER=user LOGNAME=user python3 /driver/fresh_install_driver.py run "$@"
@@ -185,7 +211,7 @@ run_image() {
   mkdir -p "$folder"
   name="liaison-fresh-install-$slug-$run_id"
   started_at=$SECONDS
-  docker image inspect "$image" >/dev/null 2>&1 || docker pull -q "$image" >/dev/null
+  docker image inspect "$image" >/dev/null 2>&1 || retry docker pull -q "$image"
   local digest
   digest="$(docker image inspect --format '{{if .RepoDigests}}{{index .RepoDigests 0}}{{end}}' "$image")"
   local args=(--image "$image" --mode "$mode" --dist /dist --fixtures /driver/fixtures)
@@ -204,7 +230,12 @@ run_image() {
   [ -s "$folder/result.json" ] || rm -f "$folder/result.json"
   printf '{"image": "%s", "digest": "%s", "exit_code": %s, "seconds": %s}\n' \
     "$image" "$digest" "$code" "$((SECONDS - started_at))" >"$folder/meta.json"
-  if [ "$code" = 0 ]; then say "$image: PASS in $((SECONDS - started_at))s"; else say "$image: FAILED (exit $code)"; fi
+  if [ "$code" = 0 ]; then
+    say "$image: PASS in $((SECONDS - started_at))s"
+  else
+    say "$image: FAILED (exit $code), last lines of its log:"
+    tail -n 40 "$folder/raw.txt"
+  fi
 }
 
 mkdir -p "$work/images"

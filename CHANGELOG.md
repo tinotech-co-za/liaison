@@ -7,6 +7,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+* Python 3.10 or newer is supported, CI now tests through the newest stable and watches the next pre-release, and
+  the README badge no longer suggests a closed list.
+
 ### Fixed
 
 * A server stopped with SIGTERM, SIGHUP or SIGINT now always records the session and exits. A signal that landed on a

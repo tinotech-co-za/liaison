@@ -278,6 +278,7 @@ All optional. Set them per client in that client's MCP config, so each client is
 | `LIAISON_PLUGINS_DISABLE` | unset | Comma-separated plugin names to skip. |
 | `LIAISON_PLUGIN_TIMEOUT` | `5` | Seconds a plugin event handler may run. |
 | `CLAUDE_CONFIG_DIR`, `CODEX_HOME` | `~/.claude`, `~/.codex` | Where capture and `liaison setup` look for those clients. |
+| `GROK_HOME` | `~/.grok` | Where `liaison setup` and `liaison doctor` look for Grok Build. |
 | `CURSOR_USER_DIR`, `OPENCODE_DATA_DIR` | platform default | Where capture looks for the Cursor and OpenCode databases. |
 
 ## Command line

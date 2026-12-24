@@ -23,7 +23,7 @@ Run these and note the answers:
 python3 --version        # Windows: python --version. Needs 3.10 or newer.
 pipx --version           # optional
 uv --version             # optional
-liaison --version        # if it prints 0.3 or newer, Liaison is already installed; skip to step 3
+liaison --version        # if it prints 0.3.5 or newer, Liaison is already installed; skip to step 3
 ```
 
 Also note which AI clients are installed (`claude`, `codex`, `grok`, `opencode`, Cursor, Gemini CLI) and which one you are.

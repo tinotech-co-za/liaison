@@ -83,6 +83,47 @@ running. For Cursor and Gemini CLI, and for doing everything by hand, see [SETUP
 `liaison doctor` checks the two things that break silently: the MCP SDK version, and whether `liaison-mcp` is somewhere
 your clients can start it. It exits non-zero and says what is wrong. Run it before blaming a client.
 
+It also lists which clients have Liaison registered, and in which file. It warns about a registration with no
+`LIAISON_AGENT` or with a command that no longer exists. It only reads those files, and a client that is not registered
+does not make it fail.
+
+For scripts and CI, `liaison doctor --json` and `liaison status --json` print one JSON object. The exit code is the same
+as without `--json`. A trimmed example:
+
+```json
+{
+  "ok": true,
+  "checks": [
+    { "name": "mcp_sdk", "status": "ok", "detail": "2.4.1  -> MCPServer (2.x)" },
+    { "name": "autosave", "status": "ok", "detail": "on, every 30s and on exit" }
+  ],
+  "clients": [
+    {
+      "client": "cursor",
+      "name": "Cursor",
+      "state": "registered",
+      "registrations": [
+        {
+          "path": "~/.cursor/mcp.json",
+          "scope": "user",
+          "command": "~/old/bin/liaison-mcp",
+          "warnings": [
+            "LIAISON_AGENT is not set, so notes will not say which client wrote them",
+            "command path does not exist: ~/old/bin/liaison-mcp"
+          ]
+        }
+      ],
+      "unreadable": [],
+      "status": "warning",
+      "detail": "registered in ~/.cursor/mcp.json (user); LIAISON_AGENT is not set, so notes will not say which client wrote them; command path does not exist: ~/old/bin/liaison-mcp"
+    }
+  ]
+}
+```
+
+A check's `status` is `ok`, `warning`, `problem` or `info`. `ok` at the top is false only when there is a `problem`. A
+client's `state` is `registered`, `not_registered`, `not_found` or `unreadable`.
+
 ## What a session looks like
 
 1. **Start.** The client calls `liaison_resume`. It gets a short brief: where the work stands, the decisions already
@@ -242,8 +283,8 @@ All optional. Set them per client in that client's MCP config, so each client is
 ## Command line
 
 ```
-liaison status                  what is in this project's store
-liaison doctor                  check the install; run this first
+liaison status [--json]         what is in this project's store
+liaison doctor [--json]         check the install and client registrations; run this first
 liaison brief                   print the handoff brief for pasting anywhere
 liaison search "query"          search the store
 liaison note KIND "title"       record one entry (decision, fact, state, question, artifact)

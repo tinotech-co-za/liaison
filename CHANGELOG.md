@@ -12,6 +12,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 * `liaison setup` registers the MCP server with Grok Build in `~/.grok/config.toml` (or `$GROK_HOME`), and `--remove`
   takes it out. Grok also loads Claude Code's MCP servers, so before this a Grok session could record its notes as
   Claude Code. Grok transcripts are not captured yet. Checked against the Grok Build docs, not a running `grok`.
+* `liaison doctor` shows which clients have Liaison registered and where, and warns about a missing `LIAISON_AGENT` or a
+  command path that does not exist.
+* `liaison doctor --json` and `liaison status --json` print the same facts as one JSON object, for scripts and CI.
 
 ### Fixed
 

@@ -9,6 +9,7 @@ that does it without you.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import sys
 from pathlib import Path
@@ -21,32 +22,86 @@ from .schema import Provenance
 from .store import Store, os_error_lines
 
 
-def _plugin_section(store) -> list[str]:
-    """Print what plugins are installed and what they report. Returns problems.
+class _Checks:
+    """What `doctor` found. Text is printed as it goes; --json collects the same facts."""
+
+    def __init__(self, quiet: bool):
+        self.quiet = quiet
+        self.rows: list[dict] = []
+        self.problems: list[str] = []
+
+    def say(self, line: str = "") -> None:
+        if not self.quiet:
+            print(line)
+
+    def add(self, name: str, status: str, detail: str) -> None:
+        self.rows.append({"name": name, "status": status, "detail": detail})
+        if status == "problem":
+            self.problems.append(detail)
+
+
+def _plugin_section(store, checks: _Checks) -> None:
+    """Report what plugins are installed and what they say.
 
     A plugin that is broken is reported, not made fatal: only a failure of the
     discovery itself counts as a problem with this install.
     """
-    problems: list[str] = []
+    say = checks.say
     if plugins.REGISTRY.off:
-        print("plugins     off (LIAISON_NO_PLUGINS or --no-plugins)")
-        return problems
+        say("plugins     off (LIAISON_NO_PLUGINS or --no-plugins)")
+        checks.add("plugins", "info", "off (LIAISON_NO_PLUGINS or --no-plugins)")
+        return
     rows = plugins.summary()
     if not rows:
-        print("plugins     none installed")
+        say("plugins     none installed")
+        checks.add("plugins", "info", "none installed")
     for r in rows:
         label = " ".join(x for x in (r["name"], r["distribution"]) if x)
-        print(f"plugin      {label}  {r['status']}")
+        say(f"plugin      {label}  {r['status']}")
         if r["name"] == "<discovery>":
-            problems.append(f"plugin discovery failed: {r['status']}")
+            checks.add("plugins", "problem", f"plugin discovery failed: {r['status']}")
+        else:
+            checks.add(f"plugin:{r['name']}", "warning" if r["problem"] else "ok", f"{label}  {r['status']}")
     lines, plugin_problems = plugins.doctor_report(store)
     for line in lines:
-        print(f"            {line}")
-    problems.extend(plugin_problems)
-    return problems
+        say(f"            {line}")
+    if lines:
+        checks.add("plugin_report", "info", "\n".join(lines))
+    for problem in plugin_problems:
+        checks.add("plugin_problem", "problem", str(problem))
 
 
-def _doctor(store) -> int:
+_CLIENT_STATES = {
+    "registered": "registered",
+    "not_registered": "not registered",
+    "not_found": "client not found",
+    "unreadable": "unreadable config",
+}
+
+
+def _client_section(checks: _Checks) -> list[dict]:
+    """Which clients have the server registered. Informs and warns; never a problem."""
+    from .setup import client_registrations
+    from .store import find_project_root
+
+    say = checks.say
+    clients = client_registrations(find_project_root() or Path.cwd())
+    say("mcp clients")
+    for c in clients:
+        regs = c["registrations"]
+        warnings = [w for r in regs for w in r["warnings"]] + [f"could not read {p}" for p in c["unreadable"]]
+        detail = _CLIENT_STATES[c["state"]]
+        if regs:
+            detail += " in " + ", ".join(f"{r['path']} ({r['scope']})" for r in regs)
+        c["status"] = "warning" if warnings else "ok" if regs else "info"
+        c["detail"] = "; ".join([detail, *warnings])
+        say(f"  {c['name']:12} {detail}")
+        for w in warnings:
+            say(f"               WARNING: {w}")
+    return clients
+
+
+def _doctor(store, as_json: bool = False) -> int:
     """Report everything a client needs to be true, and say which is not.
 
     Written after two real failures: an SDK major-version bump that renamed the
@@ -54,24 +109,46 @@ def _doctor(store) -> int:
     client cannot see on its PATH. Both presented as "the MCP server doesn't
     work" and neither was obvious from the client's error.
     """
+    checks = _Checks(quiet=as_json)
+    # With --json the only thing on stdout is the object, whatever a plugin prints.
+    with contextlib.redirect_stdout(sys.stderr) if as_json else contextlib.nullcontext():
+        clients = _run_checks(store, checks)
+    if as_json:
+        print(json.dumps({"ok": not checks.problems, "checks": checks.rows, "clients": clients}, indent=2))
+        return 1 if checks.problems else 0
+
+    print()
+    if checks.problems:
+        print("PROBLEMS:")
+        for p in checks.problems:
+            print(f"  - {p}")
+        return 1
+    print("OK -- server should start. If a client still cannot reach it, the")
+    print("problem is that client's config, not this install.")
+    return 0
+
+
+def _run_checks(store, checks: _Checks) -> list[dict]:
+    """Run every check in the order the text shows them. Returns the client list."""
     import shutil
-    import sys
 
     from .store import find_project_root
 
-    problems: list[str] = []
+    say, add = checks.say, checks.add
     project_root = find_project_root()
-    print(f"python      {sys.version.split()[0]}  ({sys.executable})")
+    say(f"python      {sys.version.split()[0]}  ({sys.executable})")
+    add("python", "ok", f"{sys.version.split()[0]}  ({sys.executable})")
 
     try:
         from importlib.metadata import version as _pkg_version
 
         ver = _pkg_version("mcp")
     except Exception:
-        print("mcp sdk     NOT INSTALLED")
-        problems.append("pip install 'mcp'")
+        say("mcp sdk     NOT INSTALLED")
+        add("mcp_sdk", "problem", "pip install 'mcp'")
         ver = None
     if ver:
+        problem = None
         try:
             from mcp.server.mcpserver import MCPServer  # noqa: F401
 
@@ -83,29 +160,37 @@ def _doctor(store) -> int:
                 api = "FastMCP (1.x)"
             except ModuleNotFoundError:
                 api = "NEITHER -- unsupported SDK"
-                problems.append("the installed mcp SDK exposes neither MCPServer nor FastMCP")
-        print(f"mcp sdk     {ver}  -> {api}")
+                problem = "the installed mcp SDK exposes neither MCPServer nor FastMCP"
+        say(f"mcp sdk     {ver}  -> {api}")
+        add("mcp_sdk", "problem" if problem else "ok", problem or f"{ver}  -> {api}")
 
     exe = shutil.which("liaison-mcp")
     if not exe:
-        print("liaison-mcp NOT ON PATH")
-        problems.append("liaison-mcp is not on PATH -- reinstall, or use an absolute path in client configs")
+        say("liaison-mcp NOT ON PATH")
+        add(
+            "liaison_mcp",
+            "problem",
+            "liaison-mcp is not on PATH -- reinstall, or use an absolute path in client configs",
+        )
     else:
-        print(f"liaison-mcp {exe}")
+        say(f"liaison-mcp {exe}")
         folders = exe.replace("\\", "/")  # Windows paths use backslashes
         in_venv = any(part in folders for part in ("/venv/", "/.venv/", "/.venvs/", "/virtualenvs/"))
         if in_venv:
-            print()
-            print("  WARNING: liaison-mcp is inside a virtualenv.")
-            print("  A client launched from a GUI or a different shell will not have")
-            print("  that venv on its PATH and will fail to start the server with a")
-            print("  bare command name. Use the absolute path in every client config:")
-            print()
-            print(f"      {exe}")
-            print()
+            say()
+            say("  WARNING: liaison-mcp is inside a virtualenv.")
+            say("  A client launched from a GUI or a different shell will not have")
+            say("  that venv on its PATH and will fail to start the server with a")
+            say("  bare command name. Use the absolute path in every client config:")
+            say()
+            say(f"      {exe}")
+            say()
+            add("liaison_mcp", "warning", f"{exe} is inside a virtualenv; use this absolute path in client configs")
+        else:
+            add("liaison_mcp", "ok", exe)
 
     st = store.stats()
-    print(f"workspace   {st['workspace']}  ({st['path']})")
+    say(f"workspace   {st['workspace']}  ({st['path']})")
 
     # Which project the store belongs to is the other thing that fails
     # silently: a client launched from a subdirectory or from $HOME opens a
@@ -119,44 +204,46 @@ def _doctor(store) -> int:
         "env": "LIAISON_WORKSPACE",
         "explicit": "--workspace",
     }.get(st["source"], st["source"])
-    print(f"  from      {origin}")
+    say(f"  from      {origin}")
     if st["source"] == "unknown":
-        print("  WARNING: this directory is not inside a project, so context is")
-        print("  going to a shared catch-all store. Set LIAISON_WORKSPACE, or")
-        print("  launch the client from the project directory.")
-        problems.append("workspace could not be resolved from the current directory")
+        say("  WARNING: this directory is not inside a project, so context is")
+        say("  going to a shared catch-all store. Set LIAISON_WORKSPACE, or")
+        say("  launch the client from the project directory.")
+        add("workspace", "problem", "workspace could not be resolved from the current directory")
+    else:
+        add("workspace", "ok", f"{st['workspace']}  ({st['path']}), from {origin}")
 
-    print(f"store       {st['entries']} entries, {st['live']} current")
-    print(f"clients     {', '.join(st['agents_seen']) or 'none have written yet'}")
-    problems.extend(_plugin_section(store))
+    say(f"store       {st['entries']} entries, {st['live']} current")
+    add("store", "ok", f"{st['entries']} entries, {st['live']} current")
+    seen = ", ".join(st["agents_seen"]) or "none have written yet"
+    say(f"clients     {seen}")
+    add("agents_seen", "info", seen)
+    _plugin_section(store, checks)
 
     if autosave_enabled():
-        print(f"autosave    on, every {autosave_interval()}s and on exit")
+        say(f"autosave    on, every {autosave_interval()}s and on exit")
+        add("autosave", "ok", f"on, every {autosave_interval()}s and on exit")
     else:
-        print("autosave    OFF (LIAISON_AUTOSAVE) -- a session that dies before")
-        print("            calling liaison_handoff will leave nothing behind")
+        say("autosave    OFF (LIAISON_AUTOSAVE) -- a session that dies before")
+        say("            calling liaison_handoff will leave nothing behind")
+        add("autosave", "warning", "off (LIAISON_AUTOSAVE)")
     from .autosave import describe_live, live_sessions
 
     running = live_sessions(store)
     all_ck = list((store.root / "sessions").glob("*.json")) if (store.root / "sessions").is_dir() else []
     orphans = len(all_ck) - len(running)
     for data in running:
-        print(f"            {describe_live(data)}")
+        say(f"            {describe_live(data)}")
+    if running:
+        add("live_sessions", "info", "\n".join(describe_live(data) for data in running))
     if orphans > 0:
-        print(
-            f"            {orphans} checkpoint(s) from sessions that ended without "
-            "a handoff; the next liaison_resume folds them in"
+        note = (
+            f"{orphans} checkpoint(s) from sessions that ended without a handoff; the next liaison_resume folds them in"
         )
+        say(f"            {note}")
+        add("orphaned_checkpoints", "info", note)
 
-    print()
-    if problems:
-        print("PROBLEMS:")
-        for p in problems:
-            print(f"  - {p}")
-        return 1
-    print("OK -- server should start. If a client still cannot reach it, the")
-    print("problem is that client's config, not this install.")
-    return 0
+    return _client_section(checks)
 
 
 def _projects_cmd(a) -> int:
@@ -284,8 +371,10 @@ def _main(argv: list[str] | None = None) -> int:
     ap.add_argument("--version", action="version", version=f"liaison {__version__}")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
-    sub.add_parser("status", help="what is in the store")
-    sub.add_parser("doctor", help="check the install before blaming a client")
+    status = sub.add_parser("status", help="what is in the store")
+    status.add_argument("--json", action="store_true")
+    doc = sub.add_parser("doctor", help="check the install before blaming a client")
+    doc.add_argument("--json", action="store_true")
 
     b = sub.add_parser("brief", help="print a handoff brief for pasting anywhere")
     b.add_argument("--focus", default=None)
@@ -392,7 +481,7 @@ def _main(argv: list[str] | None = None) -> int:
         return 0
 
     if a.cmd == "doctor":
-        return _doctor(store)
+        return _doctor(store, a.json)
 
     if a.cmd == "projects":
         return _projects_cmd(a)
@@ -401,6 +490,13 @@ def _main(argv: list[str] | None = None) -> int:
         return _report_cmd(a)
 
     if a.cmd == "status":
+        if a.json:
+            with contextlib.redirect_stdout(sys.stderr):
+                st = store.stats()
+                st["by_kind"] = dict(sorted(st["by_kind"].items()))
+                st["plugin_lines"] = plugins.emit_lines("status_lines", store=store)
+            print(json.dumps(st, indent=2))
+            return 0
         st = store.stats()
         print(f"workspace: {st['workspace']}  (from {st['source']})\npath: {st['path']}")
         print(f"entries: {st['entries']} ({st['live']} current)")

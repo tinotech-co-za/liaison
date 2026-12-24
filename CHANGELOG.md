@@ -7,6 +7,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+* Read back entries that contain Unicode line separators, and skip non-object lines and broken transcript links instead of failing.
+
 ## [0.3.4] - 2026-12-08
 
 ### Fixed

@@ -172,6 +172,10 @@ def find_project_root(start: str | os.PathLike | None = None) -> Path | None:
 def resolve_workspace(path: str | os.PathLike | None = None) -> Workspace:
     """Work out which project we are in, and remember how we decided.
 
+    However the name was found, a linked name (`liaison projects link`) is
+    replaced by the one it stands for. `source` still says where the name came
+    from.
+
     The order is deliberate: an explicit environment variable, then a path the
     project registry was told about, then a marker file in the directory, then
     the main repository behind a worktree, then the ordinary project root. The
@@ -181,6 +185,12 @@ def resolve_workspace(path: str | os.PathLike | None = None) -> Workspace:
     so, rather than hand the model another project's context under a
     plausible-looking name.
     """
+    found = _find_workspace(path)
+    return found._replace(name=registry.canonical(found.name) or found.name)
+
+
+def _find_workspace(path: str | os.PathLike | None) -> Workspace:
+    """The name as stated by the environment, the registry, a marker or the directory."""
     env = os.environ.get("LIAISON_WORKSPACE")
     if env:
         return Workspace(_slug(env) or "default", "env", None)

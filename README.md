@@ -263,7 +263,9 @@ When one project lives under several directories, such as a git worktree, a rena
 resolution tries these in order and the first match wins: `LIAISON_WORKSPACE`; a folder pinned with
 `liaison projects path FOLDER WORKSPACE`; a `.liaison/workspace` file naming the project; for a linked git worktree, the
 repository it belongs to; the nearest project marker's directory name. `liaison projects link ALIAS WORKSPACE` makes two
-names mean the same project.
+names mean the same project: whichever of these finds `ALIAS`, `--workspace` included, new notes go to `WORKSPACE`, and
+excluding either name from capture excludes both. If you later link them the other way round, the newer link wins.
+`projects path` saves the folder's full path, so `.` means the folder you are in when you run it.
 
 ## Plugins
 

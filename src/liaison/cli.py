@@ -182,14 +182,14 @@ def _projects_cmd(a) -> int:
             print("usage: liaison projects path FOLDER WORKSPACE", file=sys.stderr)
             return 2
         registry.link_path(a.name, a.target)
-        print(f"`{a.name}` now resolves to `{a.target}`.")
+        print(f"`{registry.resolve_path(a.name)}` now resolves to `{a.target}`.")
         return 0
     if a.action == "unlink-path":
         if not a.name:
             print("usage: liaison projects unlink-path FOLDER", file=sys.stderr)
             return 2
         registry.unlink_path(a.name)
-        print(f"Removed the path override for `{a.name}`.")
+        print(f"Removed the path override for `{registry.resolve_path(a.name)}`.")
         return 0
     if a.action == "aliases":
         data = registry.load()
@@ -381,7 +381,9 @@ def _main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="replace")
-    store = Store(a.workspace)
+    from .registry import canonical
+
+    store = Store(canonical(a.workspace) if a.workspace else None)
 
     handled = plugins.dispatch(a)
     if handled is not None:

@@ -1,12 +1,12 @@
 [project]
 name = "liaison-sync"
-version = "0.3.4"
+version = "0.3.5"
 description = "Portable, structured context that any AI client can read and write. Hand off a working session between models without re-briefing."
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.10"
-keywords = ["mcp", "ai", "context", "memory", "handoff", "claude", "codex", "cursor", "opencode"]
+keywords = ["mcp", "ai", "context", "memory", "handoff", "claude", "codex", "grok", "cursor", "opencode"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Environment :: Console",

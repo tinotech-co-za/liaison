@@ -32,6 +32,7 @@ body:
         - Cursor
         - OpenCode
         - Gemini CLI
+        - Grok Build
         - Another MCP client
         - Not specific to a client
   - type: checkboxes

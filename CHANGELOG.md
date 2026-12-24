@@ -7,6 +7,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.3.5] - 2026-12-24
+
+### Fixed
+
+* `liaison setup` now does what the docs say. It backs up the Claude Code and OpenCode config files before their
+  commands edit them, adds no Claude Code hook where Claude Code is absent, and `--remove` handles `opencode.jsonc`.
+  `liaison doctor` also warns about installs in `.venvs` and Windows virtualenvs.
+* `liaison projects path` now pins only the named folder when given a relative path such as `.`, and new notes are filed
+  under the linked project after `liaison projects link`. Run `liaison projects migrate --apply` to bring earlier notes
+  across.
+* Entries that contain Unicode line separators are now read back, and non-object lines and broken transcript links are
+  skipped instead of causing a failure.
+
 ### Added
 
 * `liaison setup` registers the MCP server with Grok Build in `~/.grok/config.toml` (or `$GROK_HOME`), and `--remove`
@@ -16,15 +29,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   command path that does not exist.
 * `liaison doctor --json` and `liaison status --json` print the same facts as one JSON object, for scripts and CI.
 
-### Fixed
-
-* Pin only the named folder with `liaison projects path` when given a relative path such as `.`, and file new notes under the linked project after `liaison projects link`. Run `liaison projects migrate --apply` to bring earlier notes across.
-* `liaison setup` now does what the docs say. It backs up the Claude Code and OpenCode config files before their
-  commands edit them, adds no Claude Code hook where Claude Code is absent, and `--remove` handles `opencode.jsonc`.
-  `liaison doctor` also warns about installs in `.venvs` and Windows virtualenvs.
-* Read back entries that contain Unicode line separators, and skip non-object lines and broken transcript links instead of failing.
-
 ## [0.3.4] - 2026-12-08
+
+Version 0.3.3 was tagged but never published; its changes shipped in 0.3.4.
 
 ### Fixed
 
@@ -79,7 +86,8 @@ First open source release.
   read correctly.
 * Two notes written within the same instant no longer risk sharing an id (Windows clocks tick about every 16 ms).
 
-[Unreleased]: https://github.com/tinotech-co-za/liaison/compare/v0.3.4...HEAD
+[Unreleased]: https://github.com/tinotech-co-za/liaison/compare/v0.3.5...HEAD
+[0.3.5]: https://github.com/tinotech-co-za/liaison/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/tinotech-co-za/liaison/compare/v0.3.2...v0.3.4
 [0.3.2]: https://github.com/tinotech-co-za/liaison/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/tinotech-co-za/liaison/compare/v0.3.0...v0.3.1

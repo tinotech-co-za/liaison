@@ -24,8 +24,9 @@ liaison doctor
 ```
 
 `liaison doctor` prints your Python version, the MCP SDK version, where `liaison-mcp` lives, which project it thinks
-you are in and whether autosave is on. It exits non-zero and says what is wrong if anything is. Run it before blaming a
-client for anything.
+you are in, whether autosave is on and which clients have Liaison registered. It exits non-zero and says what is wrong
+if anything is. Run it before blaming a client for anything. For scripts, `liaison doctor --json` prints the same facts
+as one JSON object.
 
 If you get `liaison: command not found`, the folder that holds the command is not on your PATH. For `pipx` that is
 usually `~/.local/bin`; `pipx ensurepath` fixes it. Open a new terminal afterwards.

@@ -50,6 +50,7 @@ body:
         - Cursor
         - OpenCode
         - Gemini CLI
+        - Grok Build
         - Another MCP client
         - None, command line only
     validations:

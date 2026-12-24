@@ -2,7 +2,7 @@
 
 **Run `liaison doctor` first.** It checks the two things that break silently:
 which MCP SDK major you have, and whether `liaison-mcp` is somewhere your
-clients can actually see.
+clients can actually see. It also lists which clients have Liaison registered, and in which file.
 
 **If you installed into a virtualenv, use the absolute path in every config
 below**, not the bare `liaison-mcp`. Clients launch the server as a subprocess
@@ -70,6 +70,20 @@ Or in `.mcp.json` at the project root (checked in, so it travels with the reposi
 command = "liaison-mcp"
 env = { LIAISON_AGENT = "codex" }
 ```
+
+## Grok Build
+
+`~/.grok/config.toml`, or `$GROK_HOME/config.toml` if you set `GROK_HOME`:
+
+```toml
+[mcp_servers.liaison]
+command = "liaison-mcp"
+env = { LIAISON_AGENT = "grok" }
+```
+
+Add this entry even if Liaison is already set up for Claude Code, because Grok also loads Claude Code's MCP servers and
+would otherwise label its notes as Claude Code's. This registers the MCP tools only; Grok transcripts are not captured
+yet.
 
 ## Cursor
 

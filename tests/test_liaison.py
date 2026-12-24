@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from _platform import set_home
+from liaison import cli
 from liaison.handoff import build_brief
 from liaison.retrieval import search, tokenize
 from liaison.schema import Entry, Provenance
@@ -1796,7 +1797,7 @@ def test_setup_is_idempotent(machine):
     from liaison.setup import build_plan, execute
 
     execute(build_plan(run))
-    (home / ".claude.json").write_text(json.dumps({"mcpServers": {"liaison": {}}}))
+    (home / ".claude" / ".claude.json").write_text(json.dumps({"mcpServers": {"liaison": {}}}))
     second = build_plan(run)
     assert all(s.state in ("done", "manual") or s.name.startswith(("OpenCode", "Grok")) for s in second), [
         (s.name, s.state) for s in second
@@ -1906,7 +1907,7 @@ def test_remove_undoes_setup_and_keeps_everyone_elses_settings(machine):
 
     execute(build_plan(run))
     assert "[mcp_servers.liaison]" in codex.read_text()
-    (home / ".claude.json").write_text(json.dumps({"mcpServers": {"liaison": {}}}))
+    (home / ".claude" / ".claude.json").write_text(json.dumps({"mcpServers": {"liaison": {}}}))
     results = execute(build_removal_plan(run))
     assert all(ok for _, _, ok in results)
     assert json.loads(settings.read_text()) == mine  # back exactly as it was
@@ -2782,3 +2783,120 @@ def test_prose_that_merely_mentions_history_is_kept(store, tmp_path):
 
     t = _transcript(tmp_path, ["[Historical note] this repo used to be called x"])
     assert len(capture(t, store=store)) == 1
+
+
+# --- liaison setup: what the docs promise -----------------------------------
+
+
+def _backups(path):
+    return list(path.parent.glob(f"{path.name}.liaison-bak-*"))
+
+
+@pytest.mark.parametrize("custom_dir", [False, True])
+def test_setup_backs_up_claude_json_before_the_claude_cli_edits_it(machine, monkeypatch, custom_dir):
+    home, _, _ = machine
+    if not custom_dir:
+        monkeypatch.delenv("CLAUDE_CONFIG_DIR")
+    config = home / ".claude" / ".claude.json" if custom_dir else home / ".claude.json"
+    config.write_text('{"before": 1}')
+    from liaison.setup import build_plan, build_removal_plan, execute
+
+    def run(cmd):
+        if cmd[0] == "claude":
+            config.write_text('{"mcpServers": {"liaison": {}}}')
+        return _Ran()
+
+    ((_, detail, ok),) = execute([_by_name(build_plan(run), "Claude Code: register")])
+    assert ok and "backup: .claude.json.liaison-bak-" in detail
+    (backup,) = _backups(config)
+    assert backup.read_text() == '{"before": 1}'
+    backup.unlink()
+    ((_, detail, ok),) = execute([_by_name(build_removal_plan(run), "Claude Code: unregister")])
+    assert ok and "backup: .claude.json.liaison-bak-" in detail
+    assert [b.read_text() for b in _backups(config)] == ['{"mcpServers": {"liaison": {}}}']
+
+
+@pytest.fixture
+def opencode(machine, monkeypatch):
+    home, run, calls = machine
+    import liaison.setup as setup
+
+    monkeypatch.setattr(setup.shutil, "which", lambda n: "/usr/local/bin/opencode" if n == "opencode" else None)
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(home / ".config"))
+    folder = home / ".config" / "opencode"
+    folder.mkdir(parents=True)
+    return folder, run, calls
+
+
+@pytest.mark.parametrize("filename", ["opencode.json", "opencode.jsonc"])
+def test_setup_backs_up_the_opencode_config_before_opencode_edits_it(opencode, filename):
+    folder, run, _ = opencode
+    config = folder / filename
+    config.write_text('{"model": "a/b"}')
+    from liaison.setup import build_plan, execute
+
+    ((_, detail, ok),) = execute([_by_name(build_plan(run), "OpenCode")])
+    assert ok and f"backup: {filename}.liaison-bak-" in detail
+    assert [b.read_text() for b in _backups(config)] == ['{"model": "a/b"}']
+
+
+@pytest.mark.parametrize("filename", ["opencode.json", "opencode.jsonc"])
+@pytest.mark.parametrize("layout", ["servers", "flat"])
+def test_remove_takes_liaison_out_of_either_opencode_file_and_layout(opencode, filename, layout):
+    folder, run, _ = opencode
+    config = folder / filename
+    keep = {"type": "local", "command": ["/bin/other"]}
+    entries = {"liaison": {"type": "local", "command": ["/x/liaison-mcp"]}, "other": keep}
+    config.write_text(json.dumps({"model": "a/b", "mcp": {"servers": entries} if layout == "servers" else entries}))
+    from liaison.setup import build_removal_plan, execute
+
+    ((_, _, ok),) = execute([_by_name(build_removal_plan(run), "OpenCode")])
+    left = {"other": keep}
+    assert ok and json.loads(config.read_text()) == {
+        "model": "a/b",
+        "mcp": {"servers": left} if layout == "servers" else left,
+    }
+    assert len(_backups(config)) == 1
+
+
+def test_remove_leaves_a_commented_opencode_config_and_says_where_to_edit(opencode):
+    folder, run, _ = opencode
+    config = folder / "opencode.jsonc"
+    text = '// mine\n{\n  "url": "https://example.com", /* keep */\n  "mcp": {"servers": {"liaison": {},}},\n}\n'
+    config.write_text(text)
+    from liaison.setup import build_removal_plan
+
+    step = _by_name(build_removal_plan(run), "OpenCode")
+    assert step.state == "blocked" and step.apply is None
+    assert "by hand" in step.detail and str(config) in step.detail
+    assert config.read_text() == text
+    config.write_text('// mine\n{"model": "a/b"}\n')
+    assert _by_name(build_removal_plan(run), "OpenCode").state == "done"
+
+
+def test_setup_adds_no_claude_hook_where_claude_code_is_absent(tmp_path, monkeypatch):
+    home = tmp_path / "bare"
+    home.mkdir()
+    set_home(monkeypatch, home)
+    import liaison.setup as setup
+
+    monkeypatch.setattr(setup.shutil, "which", lambda n: None)
+    step = _by_name(setup.build_plan(lambda c: _Ran()), "Stop hook")
+    assert step.state == "blocked" and step.apply is None
+    assert not (home / ".claude").exists()
+    (home / ".claude").mkdir()  # an existing config folder counts as installed
+    assert _by_name(setup.build_plan(lambda c: _Ran()), "Stop hook").state == "todo"
+
+
+@pytest.mark.parametrize(
+    "exe",
+    [
+        "/opt/u/.venvs/liaison/bin/liaison-mcp",
+        "C:\\tools\\.venvs\\liaison\\Scripts\\liaison-mcp.exe",
+        "C:\\work\\venv\\Scripts\\liaison-mcp.exe",
+    ],
+)
+def test_doctor_warns_about_a_virtualenv_install(monkeypatch, capsys, exe):
+    monkeypatch.setattr("shutil.which", lambda n: exe if n == "liaison-mcp" else None)
+    cli.main(["doctor"])
+    assert "inside a virtualenv" in capsys.readouterr().out

@@ -15,6 +15,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+* `liaison setup` now does what the docs say. It backs up the Claude Code and OpenCode config files before their
+  commands edit them, adds no Claude Code hook where Claude Code is absent, and `--remove` handles `opencode.jsonc`.
+  `liaison doctor` also warns about installs in `.venvs` and Windows virtualenvs.
 * Read back entries that contain Unicode line separators, and skip non-object lines and broken transcript links instead of failing.
 
 ## [0.3.4] - 2026-12-08

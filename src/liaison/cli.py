@@ -92,7 +92,8 @@ def _doctor(store) -> int:
         problems.append("liaison-mcp is not on PATH -- reinstall, or use an absolute path in client configs")
     else:
         print(f"liaison-mcp {exe}")
-        in_venv = any(part in exe for part in ("/venv/", "/.venv/", "/virtualenvs/"))
+        folders = exe.replace("\\", "/")  # Windows paths use backslashes
+        in_venv = any(part in folders for part in ("/venv/", "/.venv/", "/.venvs/", "/virtualenvs/"))
         if in_venv:
             print()
             print("  WARNING: liaison-mcp is inside a virtualenv.")
@@ -503,7 +504,7 @@ def _main(argv: list[str] | None = None) -> int:
             flag = "--remove --apply" if a.remove else "--apply"
             print(
                 f"\n{todo} change(s) pending. Run `liaison setup {flag}` to make them. "
-                "Liaison backs up existing client configuration files before editing them directly."
+                "Liaison backs up existing client configuration files before changing them."
             )
             if a.remove:
                 print("Your context in ~/.liaison is not touched.")

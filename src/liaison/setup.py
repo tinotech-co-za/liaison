@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -63,8 +64,18 @@ def _backup(path: Path) -> Path | None:
     return dest
 
 
+def _backup_note(*backups: Path | None) -> str:
+    names = ", ".join(b.name for b in backups if b)
+    return f" (backup: {names})" if names else ""
+
+
 def _claude_dir() -> Path:
     return Path(os.environ.get("CLAUDE_CONFIG_DIR", Path.home() / ".claude"))
+
+
+def _claude_json() -> Path:
+    """The file `claude mcp add` and `remove` edit. It moves with CLAUDE_CONFIG_DIR."""
+    return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home()) / ".claude.json"
 
 
 def _codex_dir() -> Path:
@@ -81,7 +92,7 @@ def _claude_mcp(run: Callable) -> Step:
             "blocked",
             "`claude` is not on PATH. Install Claude Code, or skip this client.",
         )
-    registered = Path.home() / ".claude.json"
+    registered = _claude_json()
     try:
         servers = (json.loads(registered.read_text()) or {}).get("mcpServers", {})
     except (OSError, ValueError):
@@ -92,6 +103,7 @@ def _claude_mcp(run: Callable) -> Step:
     def apply() -> str:
         # --scope user is not optional: the default registers the server under
         # the one directory the command was run in, and nowhere else.
+        backup = _backup(registered)
         r = run(
             [
                 "claude",
@@ -108,7 +120,7 @@ def _claude_mcp(run: Callable) -> Step:
         )
         if r.returncode != 0:
             raise RuntimeError((r.stderr or r.stdout or "claude mcp add failed").strip())
-        return "registered at user scope"
+        return "registered at user scope" + _backup_note(backup)
 
     return Step(
         "Claude Code: register the MCP server",
@@ -128,11 +140,16 @@ def _opencode_dir() -> Path:
     return Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "opencode"
 
 
+# `opencode mcp add --global` writes to opencode.json if it exists, else to an
+# existing opencode.jsonc. There is no `opencode mcp remove`.
+_OPENCODE_FILES = ("opencode.json", "opencode.jsonc")
+
+
 def _opencode_mcp(run: Callable) -> Step:
     name = "OpenCode: register the MCP server"
     if not shutil.which("opencode"):
         return Step(name, "blocked", "`opencode` is not on PATH. Install OpenCode, or skip this client.")
-    for f in ("opencode.json", "opencode.jsonc"):
+    for f in _OPENCODE_FILES:
         try:
             if '"liaison"' in (_opencode_dir() / f).read_text(encoding="utf-8"):
                 return Step(name, "done", f"already registered in {f}")
@@ -140,6 +157,7 @@ def _opencode_mcp(run: Callable) -> Step:
             pass
 
     def apply() -> str:
+        backups = [_backup(_opencode_dir() / f) for f in _OPENCODE_FILES]
         r = run(
             [
                 "opencode",
@@ -155,7 +173,7 @@ def _opencode_mcp(run: Callable) -> Step:
         )
         if r.returncode != 0:
             raise RuntimeError((r.stderr or r.stdout or "opencode mcp add failed").strip())
-        return "registered in OpenCode's global config"
+        return "registered in OpenCode's global config" + _backup_note(*backups)
 
     return Step(name, "todo", f"opencode mcp add --global liaison -- {_tool('liaison-mcp')}", apply)
 
@@ -176,6 +194,8 @@ def _stop_hook_command() -> str:
 
 def _claude_hook() -> Step:
     name = "Claude Code: capture after every turn (Stop hook)"
+    if not (shutil.which("claude") or _claude_dir().is_dir()):
+        return Step(name, "blocked", f"`claude` is not on PATH and {_claude_dir()} does not exist; skip this client.")
     path = _claude_dir() / "settings.json"
     data: dict = {}
     if path.exists():
@@ -454,17 +474,18 @@ def _remove_claude_mcp(run: Callable) -> Step:
     if not shutil.which("claude"):
         return Step(name, "blocked", "`claude` is not on PATH; nothing to remove through it.")
     try:
-        servers = (json.loads((Path.home() / ".claude.json").read_text()) or {}).get("mcpServers", {})
+        servers = (json.loads(_claude_json().read_text()) or {}).get("mcpServers", {})
     except (OSError, ValueError):
         servers = {}
     if "liaison" not in servers:
         return Step(name, "done", "not registered")
 
     def apply() -> str:
+        backup = _backup(_claude_json())
         r = run(["claude", "mcp", "remove", "liaison", "--scope", "user"])
         if r.returncode != 0:
             raise RuntimeError((r.stderr or r.stdout or "claude mcp remove failed").strip())
-        return "unregistered"
+        return "unregistered" + _backup_note(backup)
 
     return Step(name, "todo", "claude mcp remove liaison --scope user", apply)
 
@@ -543,32 +564,57 @@ def _remove_grok() -> Step:
     return Step(name, "todo", f"remove [mcp_servers.liaison] from {cfg}; the rest of the file stays", apply)
 
 
-def _remove_opencode() -> Step:
+def _parse_jsonc(text: str):
+    """Read JSON that may have comments and trailing commas. For looking only."""
+    string = r'("(?:\\.|[^"\\])*")'
+    for noise in (r"//[^\n]*|/\*.*?\*/", r",(?=\s*[}\]])"):
+        text = re.sub(f"{string}|{noise}", lambda m: m[1] or "", text, flags=re.DOTALL)
+    return json.loads(text)
+
+
+def _remove_opencode_from(cfg: Path) -> Step | None:
+    """The step for one OpenCode config file, or None if Liaison is not in it."""
     name = "OpenCode: remove the MCP server"
-    cfg = _opencode_dir() / "opencode.json"
     try:
-        data = json.loads(cfg.read_text(encoding="utf-8")) or {}
+        text = cfg.read_text(encoding="utf-8-sig")
     except OSError:
-        return Step(name, "done", "not configured")
+        return None
+    try:
+        data = _parse_jsonc(text) or {}
     except ValueError:
-        return Step(name, "blocked", f"{cfg} is not valid JSON, so it was left alone.")
-    servers = (data.get("mcp") or {}).get("servers") or {}
-    if "liaison" not in servers:
-        return Step(name, "done", "not configured")
+        return Step(name, "blocked", f"{cfg} could not be parsed, so it was left alone.")
+    mcp = data.get("mcp") or {}
+    # OpenCode 2 nests servers under mcp.servers; earlier configs put them directly under mcp.
+    homes = [h for h in (mcp.get("servers"), mcp) if h and "liaison" in h]
+    if not homes:
+        return None
+    try:
+        json.loads(text)
+    except ValueError:
+        # Rewriting would drop the comments, so this one is the user's to edit.
+        return Step(
+            name,
+            "blocked",
+            f"{cfg} has comments or trailing commas. Remove the `liaison` entry under `mcp` by hand from {cfg}",
+        )
 
     def apply() -> str:
         backup = _backup(cfg)
-        del servers["liaison"]
-        if not servers:
-            del data["mcp"]["servers"]
-            if not data["mcp"]:
-                del data["mcp"]
-        tmp = cfg.with_name(cfg.name + ".tmp")
-        tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-        os.replace(tmp, cfg)
-        return f"removed from {cfg}" + (f" (backup: {backup.name})" if backup else "")
+        for servers in homes:
+            del servers["liaison"]
+        if mcp.get("servers") == {}:
+            del mcp["servers"]
+        if not mcp:
+            del data["mcp"]
+        _replace_text(cfg, json.dumps(data, indent=2) + "\n")
+        return f"removed from {cfg}" + _backup_note(backup)
 
     return Step(name, "todo", f"remove liaison from {cfg}; the rest of the file stays", apply)
+
+
+def _remove_opencode() -> list[Step]:
+    steps = [s for f in _OPENCODE_FILES if (s := _remove_opencode_from(_opencode_dir() / f))]
+    return steps or [Step("OpenCode: remove the MCP server", "done", "not configured")]
 
 
 def _remove_scan(run: Callable) -> Step:
@@ -617,4 +663,4 @@ def _remove_scan(run: Callable) -> Step:
 
 def build_removal_plan(run: Callable = _default_run) -> list[Step]:
     steps = [_remove_claude_mcp(run), _remove_claude_hook(), _remove_codex(), _remove_grok()]
-    return [*steps, _remove_opencode(), _remove_scan(run)]
+    return [*steps, *_remove_opencode(), _remove_scan(run)]

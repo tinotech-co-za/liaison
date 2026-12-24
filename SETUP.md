@@ -310,6 +310,10 @@ project was resolved. Run `liaison status` from the right directory to confirm t
 client starts somewhere meaningless (your home directory, a desktop launcher), set `LIAISON_WORKSPACE` in its config, or
 pin the directory with `liaison projects path FOLDER WORKSPACE`.
 
+**Is my client wired up?** Run `liaison doctor` from the project directory and read the `mcp clients` list. It shows
+whether each client has Liaison registered, in which file, and warns about a missing `LIAISON_AGENT` or a command path
+that no longer exists. It reads config files only; it does not check that the client started the server.
+
 **The client does not see the tools at all.** In order of likelihood: the client was not restarted after the config
 changed; the config uses a bare `liaison-mcp` instead of an absolute path; or, with Claude Code, the server was
 registered at the default `local` scope and exists in one directory only. `claude mcp list` shows what is registered.

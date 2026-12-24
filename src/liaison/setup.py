@@ -664,3 +664,210 @@ def _remove_scan(run: Callable) -> Step:
 def build_removal_plan(run: Callable = _default_run) -> list[Step]:
     steps = [_remove_claude_mcp(run), _remove_claude_hook(), _remove_codex(), _remove_grok()]
     return [*steps, *_remove_opencode(), _remove_scan(run)]
+
+
+# --- what is registered, read-only ------------------------------------------
+# For `liaison doctor`. Nothing here writes, and no env value is ever returned.
+
+
+def _toml_string(value: str) -> str:
+    """The string at the start of a TOML value, basic or literal. Empty if it is neither."""
+    m = re.match(r"""\s*("(?:\\.|[^"\\])*"|'[^']*')""", value)
+    if not m:
+        return ""
+    if m[1].startswith("'"):
+        return m[1][1:-1]
+    try:
+        return json.loads(m[1])
+    except ValueError:
+        return m[1][1:-1]
+
+
+def _toml_entry(text: str) -> dict | None:
+    """The command and env names of [mcp_servers.liaison], or None if there is no such table.
+
+    Python 3.10 has no TOML parser, and this needs only these two keys.
+    """
+    entry: dict = {"command": "", "env": set()}
+    table, found = "", False
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith("["):
+            table = line.split("]")[0].lstrip("[")
+            found = found or table == "mcp_servers.liaison" or table.startswith("mcp_servers.liaison.")
+            continue
+        key, eq, value = line.partition("=")
+        key = key.strip()
+        if not eq or key.startswith("#"):
+            continue
+        if table == "mcp_servers.liaison":
+            if key == "command":
+                entry["command"] = _toml_string(value)
+            elif key == "env":
+                entry["env"].update(re.findall(r"""[{,]\s*["']?([\w-]+)["']?\s*=""", value))
+            elif key.startswith("env."):
+                entry["env"].add(key[4:])
+        elif table == "mcp_servers.liaison.env":
+            entry["env"].add(key)
+    return entry if found else None
+
+
+def _table(value) -> dict:
+    """`value` as a JSON object. A missing one is empty; any other type is a config we cannot read."""
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        raise ValueError("not a JSON object")
+    return value
+
+
+def _json_entry(server, env_key: str = "env") -> dict:
+    server = _table(server)
+    command = server.get("command")
+    if isinstance(command, list):  # OpenCode puts the program and its arguments together
+        command = command[0] if command else ""
+    env = _table(server.get(env_key))
+    return {"command": str(command or ""), "env": {k for k, v in env.items() if v}}
+
+
+def _mcp_servers(text: str, scope: str, parse: Callable = _parse_jsonc) -> list:
+    """(scope, entry) for `mcpServers.liaison`."""
+    servers = _table(_table(parse(text)).get("mcpServers"))
+    return [(scope, _json_entry(servers["liaison"]))] if "liaison" in servers else []
+
+
+def _claude_user(text: str, folders: tuple[Path, ...]) -> list:
+    """User scope, plus the local scope of the folder we are standing in."""
+    found = _mcp_servers(text, "user", json.loads)
+    projects = _table(_table(json.loads(text)).get("projects"))
+    for folder in dict.fromkeys(str(f) for f in folders):
+        servers = _table(_table(projects.get(folder)).get("mcpServers"))
+        if "liaison" in servers:
+            found.append(("local", _json_entry(servers["liaison"])))
+    return found
+
+
+def _opencode_servers(text: str) -> list:
+    mcp = _table(_table(_parse_jsonc(text)).get("mcp"))
+    for home in (_table(mcp.get("servers")), mcp):
+        if "liaison" in home:
+            return [("user", _json_entry(home["liaison"], "environment"))]
+    return []
+
+
+def _toml_servers(text: str, scope: str) -> list:
+    entry = _toml_entry(text)
+    return [(scope, entry)] if entry else []
+
+
+def _entry_warnings(entry: dict) -> list[str]:
+    warnings = []
+    if "LIAISON_AGENT" not in entry["env"]:
+        warnings.append("LIAISON_AGENT is not set, so notes will not say which client wrote them")
+    command = entry["command"]
+    if not command:
+        warnings.append("no command is set")
+    elif "$" in command:
+        pass  # the client expands variables; we cannot
+    elif os.path.isabs(command):
+        if not (os.path.exists(command) or shutil.which(command)):
+            warnings.append(f"command path does not exist: {command}")
+    elif os.path.basename(command) == command and not shutil.which(command):
+        warnings.append(f"command is not on PATH: {command}")
+    return warnings
+
+
+def client_registrations(project: Path) -> list[dict]:
+    """For each client Liaison knows: is the MCP server registered, and in which file.
+
+    `state` is registered, not_registered, not_found or unreadable. `project` is the
+    folder whose project-level config files count too.
+    """
+    home = Path.home()
+    folders = (project, Path.cwd())
+
+    def user(text: str) -> list:
+        return _claude_user(text, folders)
+
+    def servers(scope: str) -> Callable:
+        return lambda text: _mcp_servers(text, scope)
+
+    def toml(scope: str) -> Callable:
+        return lambda text: _toml_servers(text, scope)
+
+    clients = [
+        (
+            "claude-code",
+            "Claude Code",
+            bool(shutil.which("claude")) or _claude_dir().is_dir() or _claude_json().is_file(),
+            [(_claude_json(), user), (project / ".mcp.json", servers("project"))],
+        ),
+        (
+            "codex",
+            "Codex",
+            bool(shutil.which("codex")) or _codex_dir().is_dir(),
+            [(_codex_dir() / "config.toml", toml("user"))],
+        ),
+        (
+            "grok",
+            "Grok Build",
+            bool(shutil.which("grok")) or _grok_dir().is_dir(),
+            [(_grok_dir() / "config.toml", toml("user")), (project / ".grok" / "config.toml", toml("project"))],
+        ),
+        (
+            "opencode",
+            "OpenCode",
+            bool(shutil.which("opencode")) or _opencode_dir().is_dir(),
+            [(_opencode_dir() / f, _opencode_servers) for f in _OPENCODE_FILES],
+        ),
+        (
+            "cursor",
+            "Cursor",
+            bool(shutil.which("cursor") or shutil.which("cursor-agent")) or (home / ".cursor").is_dir(),
+            [(home / ".cursor" / "mcp.json", servers("user")), (project / ".cursor" / "mcp.json", servers("project"))],
+        ),
+        (
+            "gemini-cli",
+            "Gemini CLI",
+            bool(shutil.which("gemini")) or (home / ".gemini").is_dir(),
+            [
+                (home / ".gemini" / "settings.json", servers("user")),
+                (project / ".gemini" / "settings.json", servers("project")),
+            ],
+        ),
+    ]
+    out = []
+    for client, label, installed, files in clients:
+        registrations, unreadable, seen = [], [], set()
+        for path, read in files:
+            try:
+                # Standing in the home folder, the user and project file are one file.
+                real = path.resolve()
+                if real in seen:
+                    continue
+                seen.add(real)
+                found = read(path.read_text(encoding="utf-8-sig"))
+            except (FileNotFoundError, NotADirectoryError):
+                continue
+            except (OSError, ValueError, RecursionError):
+                unreadable.append(str(path))
+                continue
+            for scope, entry in found:
+                registrations.append(
+                    {
+                        "path": str(path),
+                        "scope": scope,
+                        "command": entry["command"],
+                        "warnings": _entry_warnings(entry),
+                    }
+                )
+        if registrations:
+            state = "registered"
+        elif unreadable:
+            state = "unreadable"
+        else:
+            state = "not_registered" if installed else "not_found"
+        out.append(
+            {"client": client, "name": label, "state": state, "registrations": registrations, "unreadable": unreadable}
+        )
+    return out

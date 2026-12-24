@@ -35,6 +35,7 @@ import os
 import signal
 import sys
 import threading
+import time
 import uuid
 from collections import Counter
 from collections.abc import Callable
@@ -407,6 +408,11 @@ def install_exit_hooks(recorder: SessionRecorder) -> None:
 
     atexit.register(_close, "process exit")
 
+    # "received": a Python handler has started. "closing": a close is running.
+    # Plain flags, because a signal handler must not take a non-reentrant lock.
+    state = {"received": False, "closing": False}
+    hooked: set[int] = set()
+
     for signame in ("SIGTERM", "SIGHUP", "SIGINT"):
         sig = getattr(signal, signame, None)
         if sig is None:
@@ -415,7 +421,14 @@ def install_exit_hooks(recorder: SessionRecorder) -> None:
             previous = signal.getsignal(sig)
 
             def handler(signum, frame, _prev=previous, _name=signame):
-                _close(f"client disconnected ({_name})")
+                state["received"] = True
+                if state["closing"]:
+                    return  # a repeat must not end the process halfway through the close
+                state["closing"] = True
+                try:
+                    _close(f"client disconnected ({_name})")
+                finally:
+                    state["closing"] = False
                 if callable(_prev):
                     _prev(signum, frame)
                 elif _prev == signal.SIG_DFL:
@@ -423,10 +436,49 @@ def install_exit_hooks(recorder: SessionRecorder) -> None:
                     os.kill(os.getpid(), signum)
 
             signal.signal(sig, handler)
+            hooked.add(sig)
         except (ValueError, OSError, AttributeError):
             # Not the main thread, or the platform has no such signal. atexit
             # still covers the ordinary path.
             continue
+
+    _wake_main_thread_on(hooked, state)
+
+
+def _wake_main_thread_on(signums: set[int], state: dict) -> None:
+    """Make sure a signal handler runs even while the main thread is blocked.
+
+    Python runs signal handlers on the main thread, between bytecodes. A signal
+    that lands just before the event loop blocks, or on another thread, does not
+    interrupt that wait, so the handler stays pending until the client sends
+    something else. A killed server then neither records the session nor exits.
+    The wakeup fd is written the moment the signal arrives, so a helper thread
+    can signal the main thread again until the handler has started.
+    """
+    if not signums or not hasattr(signal, "pthread_kill"):
+        return  # Windows: no pthread_kill, and terminate runs no handler anyway
+    try:
+        read_fd, write_fd = os.pipe()
+        os.set_blocking(write_fd, False)
+        previous = signal.set_wakeup_fd(write_fd, warn_on_full_buffer=False)
+        if previous != -1:  # someone else is listening: leave theirs in place
+            signal.set_wakeup_fd(previous)
+            os.close(read_fd)
+            os.close(write_fd)
+            return
+    except (ValueError, OSError):
+        return
+    main_thread = threading.get_ident()
+
+    def watch() -> None:
+        while (byte := os.read(read_fd, 1)) and byte[0] not in signums:
+            pass
+        while byte and not state["received"]:
+            time.sleep(0.05)
+            if not state["received"]:
+                signal.pthread_kill(main_thread, byte[0])
+
+    threading.Thread(target=watch, name="liaison-signal-wake", daemon=True).start()
 
 
 def live_sessions(store: Store, exclude: str | None = None) -> list[dict]:

@@ -7,6 +7,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+* A server stopped with SIGTERM, SIGHUP or SIGINT now always records the session and exits. A signal that landed on a
+  worker thread could leave the server waiting for client input with the session still open.
+
 ## [0.3.5] - 2026-12-24
 
 ### Fixed

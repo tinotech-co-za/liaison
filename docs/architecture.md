@@ -45,7 +45,8 @@ better.
 
 ## The entry
 
-Every line of `entries.jsonl` is one entry (`schema.py`):
+Every line of `entries.jsonl` is one entry (`schema.py`). Lines end at a newline only, so U+2028, U+2029 and U+0085
+may appear unescaped inside a string:
 
 | Field | Meaning |
 |---|---|

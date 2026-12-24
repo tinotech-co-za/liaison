@@ -162,7 +162,7 @@ def _codex_title(session: str) -> str:
                     row = json.loads(line)
                 except ValueError:
                     continue
-                if row.get("id") == session:
+                if isinstance(row, dict) and row.get("id") == session:
                     title = row.get("thread_name") or title  # later lines win
     except OSError:
         pass
@@ -196,6 +196,8 @@ def read_transcript(transcript: str | Path) -> tuple[list[dict], dict]:
                 row = json.loads(line)
             except ValueError:
                 continue
+            if not isinstance(row, dict):
+                continue
             if row.get("type") == "session_meta":
                 payload = row.get("payload") or {}
                 session_cwd = payload.get("cwd") or session_cwd
@@ -225,6 +227,14 @@ def read_transcript(transcript: str | Path) -> tuple[list[dict], dict]:
     return turns, meta
 
 
+def _modified(path: Path) -> float | None:
+    """The modification time, or None for a file that has vanished or cannot be stat'ed (a broken link)."""
+    try:
+        return path.stat().st_mtime
+    except OSError:
+        return None
+
+
 def find_transcript(session_id: str = "", cwd: str = "") -> Path | None:
     """Locate the client's transcript without being told where it is.
 
@@ -251,9 +261,9 @@ def find_transcript(session_id: str = "", cwd: str = "") -> Path | None:
             exact = directory / f"{session_id}.jsonl"
             if exact.is_file():
                 return exact
-        logs = sorted(directory.glob("*.jsonl"), key=lambda f: f.stat().st_mtime, reverse=True)
+        logs = [(m, f) for f in directory.glob("*.jsonl") if (m := _modified(f)) is not None]
         if logs:
-            return logs[0]
+            return max(logs, key=lambda pair: pair[0])[1]
     return None
 
 
@@ -271,12 +281,16 @@ def discover(cwd: str = "") -> list[dict]:
     claude = Path(os.environ.get("CLAUDE_CONFIG_DIR", Path.home() / ".claude")) / "projects"
     if claude.is_dir():
         for log in claude.glob("*/*.jsonl"):
-            found.append({"path": log, "client": "claude-code", "modified": log.stat().st_mtime})
+            modified = _modified(log)
+            if modified is not None:
+                found.append({"path": log, "client": "claude-code", "modified": modified})
 
     codex = Path(os.environ.get("CODEX_HOME", Path.home() / ".codex")) / "sessions"
     if codex.is_dir():
         for log in codex.glob("**/rollout-*.jsonl"):
-            found.append({"path": log, "client": "codex", "modified": log.stat().st_mtime})
+            modified = _modified(log)
+            if modified is not None:
+                found.append({"path": log, "client": "codex", "modified": modified})
 
     # Cursor keeps conversations in a database, not a transcript file, so it has its
     # own reader (cursor.py). It still joins the same scan, which is the point:

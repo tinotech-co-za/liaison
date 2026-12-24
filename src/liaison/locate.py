@@ -40,12 +40,14 @@ def list_workspaces(root: Path | None = None) -> list[dict]:
             continue
         entries, last, agent = 0, "", ""
         try:
-            for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
+            for line in log.read_text(encoding="utf-8", errors="replace").split("\n"):
                 if not line.strip():
                     continue
                 try:
                     row = json.loads(line)
                 except ValueError:
+                    continue
+                if not isinstance(row, dict):
                     continue
                 entries += 1
                 if row.get("created_at", "") > last:
@@ -111,12 +113,14 @@ def _entry_ids(workspace: dict) -> set[str]:
     ids: set[str] = set()
     log = Path(workspace["path"]) / "entries.jsonl"
     try:
-        for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
+        for line in log.read_text(encoding="utf-8", errors="replace").split("\n"):
             if line.strip():
                 try:
-                    ids.add(json.loads(line).get("id", ""))
+                    row = json.loads(line)
                 except ValueError:
                     continue
+                if isinstance(row, dict):
+                    ids.add(row.get("id", ""))
     except OSError:
         pass
     return ids

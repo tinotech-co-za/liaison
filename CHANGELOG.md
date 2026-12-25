@@ -7,15 +7,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-### Changed
-
-* Python 3.10 or newer is supported, CI now tests through the newest stable and watches the next pre-release, and
-  the README badge no longer suggests a closed list.
+## [0.3.6] - 2026-12-25
 
 ### Fixed
 
 * A server stopped with SIGTERM, SIGHUP or SIGINT now always records the session and exits. A signal that landed on a
   worker thread could leave the server waiting for client input with the session still open.
+
+### Changed
+
+* Python 3.10 or newer is supported. CI now tests through the newest stable and watches the next pre-release, the
+  package classifiers list through the newest stable, and the README badge no longer suggests a closed list.
+
+### Maintenance
+
+* A newer push no longer cancels a CI run on `main`; only superseded pull request runs are cancelled.
+* Plugin deadline and child process tests no longer depend on tight wall-clock timing.
+* The fresh install test retries its network steps and prints the captured output when one still fails.
+* `scripts/ci-local.sh` runs a local mirror of the CI workflow and prints one PASS or FAIL line per job.
 
 ## [0.3.5] - 2026-12-24
 
@@ -96,7 +105,8 @@ First open source release.
   read correctly.
 * Two notes written within the same instant no longer risk sharing an id (Windows clocks tick about every 16 ms).
 
-[Unreleased]: https://github.com/tinotech-co-za/liaison/compare/v0.3.5...HEAD
+[Unreleased]: https://github.com/tinotech-co-za/liaison/compare/v0.3.6...HEAD
+[0.3.6]: https://github.com/tinotech-co-za/liaison/compare/v0.3.5...v0.3.6
 [0.3.5]: https://github.com/tinotech-co-za/liaison/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/tinotech-co-za/liaison/compare/v0.3.2...v0.3.4
 [0.3.2]: https://github.com/tinotech-co-za/liaison/compare/v0.3.1...v0.3.2
